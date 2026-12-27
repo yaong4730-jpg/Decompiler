@@ -4,977 +4,630 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>unnamed decompiler</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&display=swap"
-    rel="stylesheet"
-  />
   <style>
     :root {
-      --bg-void: #000000;
-      --bg-surface: #0a0a0a;
-      --bg-elevated: #111111;
-      --neon-white: #ffffff;
-      --dim-white: rgba(255, 255, 255, 0.55);
-      --border-dim: rgba(255, 255, 255, 0.22);
-      --border-bright: rgba(255, 255, 255, 0.85);
-      --glow-sm: 0 0 8px rgba(255, 255, 255, 0.35);
-      --glow-md: 0 0 14px rgba(255, 255, 255, 0.65);
-      --glow-lg: 0 0 24px rgba(255, 255, 255, 0.85), 0 0 6px rgba(255, 255, 255, 0.9);
+      --bg: #000000;
+      --surface: #000000;
+      --fg: #ffffff;
+      --fg-muted: #b8b8b8;
+      --border: #ffffff;
+      --border-dim: #3a3a3a;
+      --glow: 0 0 12px rgba(255, 255, 255, 0.25);
+      --mono: "JetBrains Mono", "Fira Code", Consolas, Monaco, "Courier New", monospace;
     }
 
     * {
       box-sizing: border-box;
+      border-radius: 0 !important;
     }
 
     html, body {
       margin: 0;
       padding: 0;
-      background-color: var(--bg-void);
-      color: var(--neon-white);
-      font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      min-height: 100vh;
+      height: 100%;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--mono);
       overflow-x: hidden;
     }
 
-    /* Subtle monochrome grid background */
-    body::before {
-      content: "";
-      position: fixed;
-      inset: 0;
-      background-image:
-        linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-      background-size: 32px 32px;
-      pointer-events: none;
-      z-index: 0;
+    .app {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
     }
 
-    .app-shell {
-      position: relative;
-      z-index: 1;
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
     }
 
-    .neon-title {
-      color: var(--neon-white);
-      text-shadow: 0 0 10px rgba(255, 255, 255, 0.75), 0 0 24px rgba(255, 255, 255, 0.35);
+    .brand {
+      font-size: 16px;
+      font-weight: 700;
       letter-spacing: 0.14em;
+      text-transform: lowercase;
+      color: var(--fg);
+      text-shadow: 0 0 10px rgba(255, 255, 255, 0.45);
     }
 
-    .neon-panel {
-      background-color: var(--bg-surface);
-      border: 1px solid var(--border-dim);
-      box-shadow: 0 0 18px rgba(255, 255, 255, 0.06);
-      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    .status {
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 5px 10px;
+      border: 1px solid var(--border);
+      color: var(--fg);
+      white-space: nowrap;
     }
 
-    .neon-panel:focus-within {
-      border-color: var(--border-bright);
-      box-shadow: 0 0 16px rgba(255, 255, 255, 0.22), inset 0 0 12px rgba(255, 255, 255, 0.04);
-    }
-
-    .panel-header {
-      background-color: var(--bg-elevated);
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 18px;
       border-bottom: 1px solid var(--border-dim);
+      background: var(--bg);
     }
 
-    .status-pill {
-      border: 1px solid var(--border-bright);
-      background-color: var(--bg-void);
-      box-shadow: var(--glow-sm);
-      letter-spacing: 0.12em;
+    button {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--fg);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 9px 14px;
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
     }
 
-    .status-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 9999px;
-      background-color: var(--neon-white);
-      box-shadow: var(--glow-md);
+    button:hover {
+      background: var(--fg);
+      color: var(--bg);
+      box-shadow: var(--glow);
     }
 
-    .status-dot.pulse {
-      animation: neonPulse 0.8s ease-in-out infinite alternate;
-    }
-
-    @keyframes neonPulse {
-      from {
-        opacity: 0.35;
-        box-shadow: 0 0 2px rgba(255, 255, 255, 0.3);
-      }
-      to {
-        opacity: 1;
-        box-shadow: 0 0 12px rgba(255, 255, 255, 1);
-      }
-    }
-
-    /* Buttons */
-    .btn-primary {
-      background-color: var(--neon-white);
-      color: var(--bg-void);
-      border: 1px solid var(--neon-white);
-      box-shadow: var(--glow-md);
-      letter-spacing: 0.16em;
-      transition: all 0.2s ease;
-    }
-
-    .btn-primary:hover:not(:disabled) {
-      box-shadow: var(--glow-lg);
-      transform: translateY(-1px);
-    }
-
-    .btn-primary:active:not(:disabled) {
-      transform: translateY(0);
-      box-shadow: var(--glow-sm);
-    }
-
-    .btn-primary:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    .btn-secondary {
-      background-color: var(--bg-void);
-      color: var(--neon-white);
-      border: 1px solid rgba(255, 255, 255, 0.6);
-      box-shadow: 0 0 8px rgba(255, 255, 255, 0.15);
-      letter-spacing: 0.12em;
-      transition: all 0.2s ease;
-    }
-
-    .btn-secondary:hover:not(:disabled) {
-      background-color: var(--neon-white);
-      color: var(--bg-void);
-      border-color: var(--neon-white);
-      box-shadow: var(--glow-md);
-    }
-
-    .btn-secondary:active:not(:disabled) {
+    button:active {
       transform: translateY(1px);
     }
 
-    .btn-secondary:disabled {
-      opacity: 0.35;
-      cursor: not-allowed;
+    .btn-primary {
+      background: var(--fg);
+      color: var(--bg);
+      box-shadow: var(--glow);
     }
 
-    .link-action {
-      color: var(--dim-white);
-      transition: color 0.15s ease, text-shadow 0.15s ease;
+    .btn-primary:hover {
+      background: var(--bg);
+      color: var(--fg);
     }
 
-    .link-action:hover {
-      color: var(--neon-white);
-      text-shadow: 0 0 8px rgba(255, 255, 255, 0.7);
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      min-height: 0;
     }
 
-    /* Code areas */
-    .code-textarea {
-      background-color: var(--bg-void);
-      color: var(--neon-white);
-      caret-color: var(--neon-white);
-      resize: none;
-      outline: none;
-      line-height: 1.65;
-      tab-size: 2;
+    .pane {
+      display: flex;
+      flex-direction: column;
+      min-height: 420px;
+      border-right: 1px solid var(--border-dim);
     }
 
-    .code-textarea::placeholder {
-      color: rgba(255, 255, 255, 0.28);
+    .pane:last-child {
+      border-right: none;
     }
 
-    .code-output-wrap {
-      background-color: var(--bg-void);
-      line-height: 1.65;
-      overflow: auto;
+    .pane-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--border-dim);
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--fg-muted);
     }
 
-    .line-numbers {
-      color: rgba(255, 255, 255, 0.32);
-      border-right: 1px solid rgba(255, 255, 255, 0.12);
-      user-select: none;
+    .pane-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .mini-btn {
+      padding: 3px 8px;
+      font-size: 10px;
+      letter-spacing: 0.08em;
+    }
+
+    .editor-wrap {
+      position: relative;
+      flex: 1;
+      display: flex;
+      min-height: 360px;
+      background: var(--bg);
+    }
+
+    .gutter {
+      width: 48px;
+      padding: 12px 6px;
       text-align: right;
-      min-width: 3rem;
+      font-size: 12px;
+      line-height: 1.55;
+      color: #666666;
+      border-right: 1px solid #222222;
+      user-select: none;
+      overflow: hidden;
+      white-space: pre;
     }
 
-    .code-output {
-      color: var(--neon-white);
-      white-space: pre;
+    textarea,
+    pre.output {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 12px 14px;
+      border: none;
+      outline: none;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.55;
+      resize: none;
       tab-size: 2;
+      white-space: pre;
+      overflow: auto;
       user-select: text;
       -webkit-user-select: text;
     }
 
-    .stat-badge {
-      background-color: var(--bg-void);
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      color: rgba(255, 255, 255, 0.85);
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      padding: 7px 14px;
+      border-top: 1px solid #222222;
+      font-size: 11px;
+      color: var(--fg-muted);
     }
 
-    /* Custom monochrome scrollbars */
-    ::-webkit-scrollbar {
-      width: 8px;
-      height: 8px;
-    }
-    ::-webkit-scrollbar-track {
-      background: #000000;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: rgba(255, 255, 255, 0.3);
-      border: 1px solid #000000;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: rgba(255, 255, 255, 0.7);
-      box-shadow: 0 0 8px rgba(255, 255, 255, 0.7);
+    @media (max-width: 820px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+
+      .pane {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        min-height: 300px;
+      }
+
+      .pane:last-child {
+        border-bottom: none;
+      }
     }
   </style>
 </head>
-<body class="bg-black text-white antialiased">
-  <div class="app-shell min-h-screen flex flex-col px-4 py-6 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-
-    <!-- Header -->
-    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-white/20">
-      <div>
-        <div class="flex items-center gap-3">
-          <svg
-            class="w-6 h-6 text-white shrink-0"
-            style="filter: drop-shadow(0 0 6px rgba(255,255,255,0.8));"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-          >
-            <path d="M12 2L4 7v10l8 5 8-5V7l-8-5z" />
-            <path d="M12 22V12" />
-            <path d="M20 7l-8 5-8-5" />
-          </svg>
-          <h1 class="neon-title text-xl sm:text-2xl lg:text-3xl font-bold uppercase">
-            unnamed decompiler
-          </h1>
-        </div>
-      </div>
-
-      <div class="status-pill inline-flex items-center gap-2.5 px-4 py-2 text-xs font-semibold uppercase self-start sm:self-auto">
-        <span id="statusDot" class="status-dot"></span>
-        <span id="statusText">READY</span>
-      </div>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">unnamed decompiler</div>
+      <div id="status" class="status">READY</div>
     </header>
 
-    <!-- Main Dual-Pane Editor Layout -->
-    <main class="flex-1 grid grid-cols-1 lg:grid-cols-2 gap-6 py-6">
+    <div class="toolbar">
+      <button id="decompileBtn" class="btn-primary" type="button">DECOMPILE</button>
+      <button id="copyBtn" type="button">COPY</button>
+      <button id="downloadBtn" type="button">DOWNLOAD DECOMPILED SOURCE</button>
+      <button id="clearBtn" type="button">CLEAR</button>
+    </div>
 
-      <!-- Input Pane -->
-      <section class="neon-panel flex flex-col min-h-[380px] lg:min-h-[500px]">
-        <div class="panel-header flex items-center justify-between gap-2 px-4 py-3">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="text-white/40 text-xs">&gt;_</span>
-            <h2 class="text-xs sm:text-sm font-semibold uppercase tracking-widest truncate">
-              Source Code (Lua / Luau / Obfuscated)
-            </h2>
-          </div>
-          <div class="flex items-center gap-3 shrink-0 text-xs">
-            <button
-              id="copyInputBtn"
-              type="button"
-              class="link-action uppercase tracking-wider cursor-pointer"
-            >
-              Copy
-            </button>
-            <button
-              id="clearInputBtn"
-              type="button"
-              class="link-action uppercase tracking-wider cursor-pointer"
-            >
-              Clear
-            </button>
+    <main class="workspace">
+      <section class="pane">
+        <div class="pane-head">
+          <span>SOURCE INPUT</span>
+          <div class="pane-actions">
+            <button id="copyInputBtn" class="mini-btn" type="button">COPY INPUT</button>
           </div>
         </div>
-
-        <textarea
-          id="sourceInput"
-          class="code-textarea flex-1 w-full p-4 text-xs sm:text-sm"
-          spellcheck="false"
-          autocomplete="off"
-          autocorrect="off"
-          autocapitalize="off"
-        ></textarea>
-
-        <div class="panel-header px-4 py-2 flex items-center justify-between text-[11px] text-white/50 border-t border-b-0 border-white/15">
-          <span id="inputStats">0 lines · 0 chars</span>
-          <span class="uppercase tracking-wider">UTF-8</span>
+        <div class="editor-wrap">
+          <div id="inputGutter" class="gutter">1</div>
+          <textarea id="sourceInput" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+        </div>
+        <div class="meta">
+          <span id="inputStats">0 LINES · 0 CHARS</span>
+          <span>LUA / LUAU</span>
         </div>
       </section>
 
-      <!-- Output Pane -->
-      <section class="neon-panel flex flex-col min-h-[380px] lg:min-h-[500px]">
-        <div class="panel-header flex items-center justify-between gap-2 px-4 py-3">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="text-white/40 text-xs">#</span>
-            <h2 class="text-xs sm:text-sm font-semibold uppercase tracking-widest truncate">
-              Decompiled Source
-            </h2>
-          </div>
-          <div id="outputBadges" class="hidden sm:flex items-center gap-2 text-[10px] uppercase tracking-wider">
-            <span id="constCountBadge" class="stat-badge px-2 py-0.5">0 TABLES</span>
-            <span id="rewriteCountBadge" class="stat-badge px-2 py-0.5">0 REWRITES</span>
+      <section class="pane">
+        <div class="pane-head">
+          <span>DECOMPILED OUTPUT</span>
+          <div class="pane-actions">
+            <span id="outputInfo">IDLE</span>
           </div>
         </div>
-
-        <div id="outputWrap" class="code-output-wrap flex-1 flex text-xs sm:text-sm">
-          <div id="lineNumbers" class="line-numbers py-4 px-3 shrink-0">1</div>
-          <pre id="decompiledOutput" class="code-output flex-1 p-4 m-0">-- Decompiled output will appear here after clicking DECOMPILE.</pre>
+        <div class="editor-wrap">
+          <div id="outputGutter" class="gutter">1</div>
+          <pre id="outputView" class="output" tabindex="0"></pre>
         </div>
-
-        <div class="panel-header px-4 py-2 flex items-center justify-between text-[11px] text-white/50 border-t border-b-0 border-white/15">
-          <span id="outputStats">0 lines · 0 chars</span>
-          <span class="uppercase tracking-wider">LUA 5.1</span>
+        <div class="meta">
+          <span id="outputStats">0 LINES · 0 CHARS</span>
+          <span>.DEOBF.LUA</span>
         </div>
       </section>
     </main>
-
-    <!-- Action Bar -->
-    <section class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 pb-6">
-      <button
-        id="decompileBtn"
-        type="button"
-        class="btn-primary px-8 py-3.5 text-sm font-bold uppercase cursor-pointer flex items-center justify-center gap-2.5"
-      >
-        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-          <polygon points="5 3 19 12 5 21 5 3"></polygon>
-        </svg>
-        <span>DECOMPILE</span>
-      </button>
-
-      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-        <button
-          id="copyBtn"
-          type="button"
-          class="btn-secondary px-6 py-3.5 text-xs sm:text-sm font-semibold uppercase cursor-pointer flex items-center justify-center gap-2"
-          disabled
-        >
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="9" y="9" width="13" height="13"></rect>
-            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-          </svg>
-          <span id="copyBtnLabel">COPY</span>
-        </button>
-
-        <button
-          id="downloadBtn"
-          type="button"
-          class="btn-secondary px-6 py-3.5 text-xs sm:text-sm font-semibold uppercase cursor-pointer flex items-center justify-center gap-2"
-          disabled
-        >
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-            <polyline points="7 10 12 15 17 10"></polyline>
-            <line x1="12" y1="15" x2="12" y2="3"></line>
-          </svg>
-          <span>DOWNLOAD DECOMPILED SOURCE</span>
-        </button>
-      </div>
-    </section>
-
-    <!-- Status Notification Bar -->
-    <div
-      id="noticeBar"
-      class="hidden mb-4 px-4 py-2.5 text-xs uppercase tracking-wider border border-white/60 bg-black text-white"
-      style="box-shadow: 0 0 10px rgba(255,255,255,0.2);"
-    ></div>
   </div>
 
   <script>
-    (() => {
-      // =====================================================================
-      // Constants ported directly from the Python Prometheus deobfuscator
-      // =====================================================================
-      const COMPOUND_ASSIGNMENT_OPERATORS = new Set([
-        "+=", "-=", "*=", "/=", "%=", "..=", "^="
-      ]);
+    const COMPOUND_OPS = ["+=", "-=", "*=", "/=", "%=", "..=", "^="];
+    const LUA_KEYWORDS = new Set([
+      "and", "break", "do", "else", "elseif", "end", "false", "for", "function",
+      "if", "in", "local", "nil", "not", "or", "repeat", "return", "then", "true",
+      "until", "while"
+    ]);
 
-      const LUA_KEYWORDS = new Set([
-        "and", "break", "do", "else", "elseif", "end", "false", "for", "function",
-        "if", "in", "local", "nil", "not", "or", "repeat", "return", "then", "true",
-        "until", "while"
-      ]);
+    const TOKEN_REGEX = new RegExp(
+      [
+        "(?<longcomment>--\\[(?<ceq>=*)\\[[\\s\\S]*?\\]\\k<ceq>\\])",
+        "(?<comment>--[^\\n]*)",
+        "(?<longstring>\\[(?<seq>=*)\\[[\\s\\S]*?\\]\\k<seq>\\])",
+        '(?<string>"(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\')',
+        "(?<name>[a-zA-Z_][a-zA-Z_0-9]*)",
+        "(?<number>0[xX][0-9a-fA-F]+(?:\\.[0-9a-fA-F]+)?(?:[pP][+-]?\\d+)?|(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:[eE][+-]?\\d+)?)",
+        "(?<operator>\\.\\.=|\\.\\.\\.|[+*/%^=-]=|~=|<=|>=|\\.\\.|\\S)"
+      ].join("|"),
+      "g"
+    );
 
-      const BINARY_OPERATORS = new Set([
-        "+", "-", "*", "/", "%", "^", "..", "and", "or",
-        "==", "~=", "<", ">", "<=", ">="
-      ]);
-
-      const UNARY_OPERATORS = new Set(["-", "#", "not"]);
-      const LITERAL_TOKENS = new Set(["true", "false", "nil", ",", ";", "-", "+"]);
-
-      // Combined tokenizer pattern matching the Python TOKEN_PATTERN
-      const TOKEN_REGEX = new RegExp(
-        [
-          "(?<longcomment>--\\[(?<ceq>=*)\\[[\\s\\S]*?\\]\\k<ceq>\\])",
-          "(?<comment>--[^\\n]*)",
-          "(?<longstring>\\[(?<seq>=*)\\[[\\s\\S]*?\\]\\k<seq>\\])",
-          "(?<string>\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*')",
-          "(?<name>[a-zA-Z_][a-zA-Z_0-9]*)",
-          "(?<number>0[xX][0-9a-fA-F]+(?:\\.[0-9a-fA-F]+)?(?:[pP][+-]?\\d+)?|(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:[eE][+-]?\\d+)?)",
-          "(?<operator>\\.\\.=|\\.\\.\\.|[+*/%^=-]=|~=|<=|>=|\\.\\.|\\S)"
-        ].join("|"),
-        "g"
-      );
-
-      // =====================================================================
-      // Core Static Analysis & Normalization Logic
-      // =====================================================================
-      function luaTokens(source, includeComments = false) {
-        const tokens = [];
-        TOKEN_REGEX.lastIndex = 0;
-        let match;
-
-        while ((match = TOKEN_REGEX.exec(source)) !== null) {
-          const groups = match.groups;
-          let kind = "operator";
-
-          if (groups.longcomment !== undefined) kind = "longcomment";
-          else if (groups.comment !== undefined) kind = "comment";
-          else if (groups.longstring !== undefined) kind = "longstring";
-          else if (groups.string !== undefined) kind = "string";
-          else if (groups.name !== undefined) kind = "name";
-          else if (groups.number !== undefined) kind = "number";
-
-          if (!includeComments && (kind === "comment" || kind === "longcomment")) {
-            continue;
-          }
-
-          tokens.push({
-            kind,
-            text: match[0],
-            start: match.index,
-            end: match.index + match[0].length
-          });
-        }
-
-        return tokens;
-      }
-
-      function luaString(value) {
-        const encoder = new TextEncoder();
-        const bytes = encoder.encode(value);
-        let result = '"';
-
-        for (const byte of bytes) {
-          if (byte === 34 || byte === 92) {
-            result += "\\" + String.fromCharCode(byte);
-          } else if (byte >= 32 && byte <= 126) {
-            result += String.fromCharCode(byte);
-          } else {
-            result += "\\" + String(byte).padStart(3, "0");
-          }
-        }
-
-        return result + '"';
-      }
-
-      function matchingBracket(tokens, start) {
-        const closing = { "(": ")", "[": "]", "{": "}" };
-        const closingValues = new Set(Object.values(closing));
-        const expected = [];
-
-        for (let i = start; i < tokens.length; i++) {
-          const tok = tokens[i];
-          if (tok.kind === "string" || tok.kind === "longstring") continue;
-
-          if (closing[tok.text]) {
-            expected.push(closing[tok.text]);
-          } else if (closingValues.has(tok.text)) {
-            if (!expected.length || tok.text !== expected.pop()) {
-              return null;
-            }
-            if (!expected.length) {
-              return i;
-            }
-          }
-        }
-        return null;
-      }
-
-      function rhsEnd(tokens, start) {
-        let index = start;
-        let needsValue = true;
-
-        while (index < tokens.length) {
-          const tok = tokens[index];
-
-          if (tok.text === "(" || tok.text === "{" || tok.text === "[") {
-            const closeIdx = matchingBracket(tokens, index);
-            if (closeIdx === null) break;
-            index = closeIdx + 1;
-            needsValue = false;
-          } else if (
-            needsValue &&
-            (UNARY_OPERATORS.has(tok.text) ||
-              tok.kind === "name" ||
-              tok.kind === "number" ||
-              tok.kind === "string" ||
-              tok.kind === "longstring")
-          ) {
-            needsValue = UNARY_OPERATORS.has(tok.text);
-            index += 1;
-          } else if (!needsValue && BINARY_OPERATORS.has(tok.text)) {
-            needsValue = true;
-            index += 1;
-          } else if (
-            !needsValue &&
-            (tok.text === "." || tok.text === ":") &&
-            index + 1 < tokens.length
-          ) {
-            index += 2;
-          } else {
+    function tokenizeLua(source) {
+      const tokens = [];
+      TOKEN_REGEX.lastIndex = 0;
+      let match;
+      while ((match = TOKEN_REGEX.exec(source)) !== null) {
+        const groups = match.groups || {};
+        let kind = "operator";
+        for (const key of Object.keys(groups)) {
+          if (groups[key] !== undefined && !["ceq", "seq"].includes(key)) {
+            kind = key;
             break;
           }
         }
-
-        return index;
+        if (kind === "comment" || kind === "longcomment") continue;
+        tokens.push({
+          kind,
+          text: match[0],
+          start: match.index,
+          end: match.index + match[0].length
+        });
       }
+      return tokens;
+    }
 
-      function prefixStart(tokens, end) {
-        const tok = tokens[end];
-
-        if (tok.kind === "name" && !LUA_KEYWORDS.has(tok.text)) {
-          if (end >= 2 && (tokens[end - 1].text === "." || tokens[end - 1].text === ":")) {
-            return prefixStart(tokens, end - 2);
-          }
-          return end;
+    function matchingBracket(tokens, start) {
+      const pairs = { "(": ")", "[": "]", "{": "}" };
+      const closing = new Set(Object.values(pairs));
+      const stack = [];
+      for (let i = start; i < tokens.length; i++) {
+        const t = tokens[i];
+        if (t.kind === "string" || t.kind === "longstring") continue;
+        if (pairs[t.text]) {
+          stack.push(pairs[t.text]);
+        } else if (closing.has(t.text)) {
+          if (!stack.length || t.text !== stack.pop()) return -1;
+          if (!stack.length) return i;
         }
+      }
+      return -1;
+    }
 
-        if (tok.text !== "]" && tok.text !== ")") return null;
+    function luaString(value) {
+      const bytes = new TextEncoder().encode(value);
+      let out = '"';
+      for (const b of bytes) {
+        if (b === 34 || b === 92) out += "\\" + String.fromCharCode(b);
+        else if (b >= 32 && b <= 126) out += String.fromCharCode(b);
+        else out += "\\" + String(b).padStart(3, "0");
+      }
+      return out + '"';
+    }
 
-        const openBracket = tok.text === "]" ? "[" : "(";
-        let depth = 1;
-        let start = end - 1;
+    function prefixStart(tokens, end) {
+      const token = tokens[end];
+      if (!token) return -1;
+      if (token.kind === "name" && !LUA_KEYWORDS.has(token.text)) {
+        if (end >= 2 && (tokens[end - 1].text === "." || tokens[end - 1].text === ":")) {
+          return prefixStart(tokens, end - 2);
+        }
+        return end;
+      }
+      if (token.text !== "]" && token.text !== ")") return -1;
+      const openBracket = token.text === "]" ? "[" : "(";
+      let depth = 1;
+      let i = end - 1;
+      while (i >= 0) {
+        const prev = tokens[i];
+        if (prev.kind !== "string" && prev.kind !== "longstring") {
+          if (prev.text === token.text) depth++;
+          else if (prev.text === openBracket) {
+            depth--;
+            if (depth === 0) break;
+          }
+        }
+        i--;
+      }
+      if (i < 0) return -1;
+      if (i > 0) {
+        const before = tokens[i - 1];
+        if (
+          (before.kind === "name" && !LUA_KEYWORDS.has(before.text)) ||
+          before.text === "]" ||
+          before.text === ")"
+        ) {
+          return prefixStart(tokens, i - 1);
+        }
+      }
+      return token.text === ")" ? i : -1;
+    }
 
-        while (start >= 0) {
-          const prev = tokens[start];
-          if (prev.kind !== "string" && prev.kind !== "longstring") {
-            if (prev.text === tok.text) depth += 1;
-            else if (prev.text === openBracket) {
-              depth -= 1;
-              if (depth === 0) break;
+    function rhsEnd(tokens, start) {
+      const binaryOps = new Set([
+        "+", "-", "*", "/", "%", "^", "..", "and", "or",
+        "==", "~=", "<", ">", "<=", ">="
+      ]);
+      const unaryOps = new Set(["-", "#", "not"]);
+      let i = start;
+      let needsValue = true;
+      while (i < tokens.length) {
+        const t = tokens[i];
+        if (t.text === "(" || t.text === "{" || t.text === "[") {
+          const closeIdx = matchingBracket(tokens, i);
+          if (closeIdx === -1) break;
+          i = closeIdx + 1;
+          needsValue = false;
+        } else if (
+          needsValue &&
+          (unaryOps.has(t.text) ||
+            ["name", "number", "string", "longstring"].includes(t.kind))
+        ) {
+          needsValue = unaryOps.has(t.text);
+          i++;
+        } else if (!needsValue && binaryOps.has(t.text)) {
+          needsValue = true;
+          i++;
+        } else if (!needsValue && (t.text === "." || t.text === ":") && i + 1 < tokens.length) {
+          i += 2;
+        } else {
+          break;
+        }
+      }
+      return i;
+    }
+
+    function normalizeLuauSyntax(source) {
+      const tokens = tokenizeLua(source);
+      const names = new Set(tokens.filter((t) => t.kind === "name").map((t) => t.text));
+      const replacements = [];
+
+      for (let i = 0; i < tokens.length; i++) {
+        const t = tokens[i];
+        if (t.kind !== "operator" || !COMPOUND_OPS.includes(t.text)) continue;
+        const start = prefixStart(tokens, i - 1);
+        if (start === -1) continue;
+        const end = rhsEnd(tokens, i + 1);
+        if (end === i + 1) continue;
+
+        const target = source.slice(tokens[start].start, t.start).trim();
+        const value = source.slice(tokens[i + 1].start, tokens[end - 1].end);
+        const expr = end === i + 2 ? value : `(${value})`;
+        const op = t.text.slice(0, -1);
+        let replacement = `${target} = ${target} ${op} ${expr}`;
+
+        if (i - start > 1) {
+          const last = tokens[i - 1];
+          let base = "";
+          let key = "";
+          if (last.text === "]") {
+            for (let j = start; j < i; j++) {
+              if (tokens[j].text === "[" && matchingBracket(tokens, j) === i - 1) {
+                base = source.slice(tokens[start].start, tokens[j].start);
+                key = source.slice(tokens[j].end, last.start);
+                break;
+              }
             }
+          } else {
+            base = source.slice(tokens[start].start, tokens[i - 2].start);
+            key = luaString(last.text);
           }
-          start -= 1;
-        }
-
-        if (start < 0) return null;
-
-        const prev = start > 0 ? tokens[start - 1] : null;
-        if (prev) {
-          const followsId = prev.kind === "name" && !LUA_KEYWORDS.has(prev.text);
-          const followsBracket = prev.text === "]" || prev.text === ")";
-          if (followsId || followsBracket) {
-            return prefixStart(tokens, start - 1);
-          }
-        }
-
-        return tok.text === ")" ? start : null;
-      }
-
-      function compoundTarget(source, tokens, start, operatorIndex) {
-        const lastToken = tokens[operatorIndex - 1];
-
-        if (lastToken.text === "]") {
-          for (let i = start; i < operatorIndex; i++) {
-            if (tokens[i].text !== "[") continue;
-            if (matchingBracket(tokens, i) === operatorIndex - 1) {
-              const base = source.slice(tokens[start].start, tokens[i].start);
-              const key = source.slice(tokens[i].end, lastToken.start);
-              return [base, key];
+          if (base && key) {
+            let suffix = 1;
+            while (names.has(`__deobf_object_${suffix}`) || names.has(`__deobf_key_${suffix}`)) {
+              suffix++;
             }
+            const obj = `__deobf_object_${suffix}`;
+            const k = `__deobf_key_${suffix}`;
+            names.add(obj);
+            names.add(k);
+            replacement = `do local ${obj} = ${base}; local ${k} = ${key}; ${obj}[${k}] = ${obj}[${k}] ${op} ${expr} end`;
           }
         }
 
-        const base = source.slice(tokens[start].start, tokens[operatorIndex - 2].start);
-        return [base, luaString(lastToken.text)];
+        replacements.push({ start: tokens[start].start, end: tokens[end - 1].end, replacement });
       }
 
-      function rewriteIndexedAssignment(base, key, operator, expression, names) {
-        let suffix = 1;
-        while (names.has(`__deobf_object_${suffix}`) || names.has(`__deobf_key_${suffix}`)) {
-          suffix += 1;
+      let out = source;
+      for (let i = replacements.length - 1; i >= 0; i--) {
+        const r = replacements[i];
+        out = out.slice(0, r.start) + r.replacement + out.slice(r.end);
+      }
+      return out;
+    }
+
+    function extractConstantTables(source) {
+      const tokens = tokenizeLua(source);
+      const literalTokens = new Set(["true", "false", "nil", ",", ";", "-", "+"]);
+      const tables = [];
+
+      for (let i = 0; i + 3 < tokens.length; i++) {
+        const [decl, name, eq, open] = tokens.slice(i, i + 4);
+        if (decl.text !== "local" || name.kind !== "name" || eq.text !== "=" || open.text !== "{") {
+          continue;
         }
-
-        const objectName = `__deobf_object_${suffix}`;
-        const keyName = `__deobf_key_${suffix}`;
-        names.add(objectName);
-        names.add(keyName);
-
-        const target = `${objectName}[${keyName}]`;
-        return (
-          `do local ${objectName} = ${base}; ` +
-          `local ${keyName} = ${key}; ` +
-          `${target} = ${target} ${operator} ${expression} end`
+        const closeIdx = matchingBracket(tokens, i + 3);
+        if (closeIdx === -1) continue;
+        const values = tokens.slice(i + 4, closeIdx);
+        const onlyLiterals = values.every(
+          (tok) =>
+            ["number", "string", "longstring"].includes(tok.kind) ||
+            literalTokens.has(tok.text)
         );
-      }
-
-      function stripComments(source) {
-        const commentTokens = luaTokens(source, true).filter(
-          (t) => t.kind === "comment" || t.kind === "longcomment"
-        );
-        let result = source;
-        for (let i = commentTokens.length - 1; i >= 0; i--) {
-          const tok = commentTokens[i];
-          result = result.slice(0, tok.start) + result.slice(tok.end);
-        }
-        return result;
-      }
-
-      function normalizeLuauSyntax(source) {
-        const tokens = luaTokens(source);
-        const names = new Set(tokens.filter((t) => t.kind === "name").map((t) => t.text));
-        const replacements = [];
-
-        for (let i = 0; i < tokens.length; i++) {
-          const tok = tokens[i];
-          if (tok.kind !== "operator" || !COMPOUND_ASSIGNMENT_OPERATORS.has(tok.text)) {
-            continue;
-          }
-
-          const start = prefixStart(tokens, i - 1);
-          if (start === null) continue;
-
-          const end = rhsEnd(tokens, i + 1);
-          if (end === i + 1) continue;
-
-          const target = source.slice(tokens[start].start, tok.start).trim();
-          const value = source.slice(tokens[i + 1].start, tokens[end - 1].end);
-          const expression = end === i + 2 ? value : `(${value})`;
-          const operator = tok.text.slice(0, -1);
-
-          let replacement = `${target} = ${target} ${operator} ${expression}`;
-          if (i - start > 1) {
-            const [base, key] = compoundTarget(source, tokens, start, i);
-            replacement = rewriteIndexedAssignment(base, key, operator, expression, names);
-          }
-
-          replacements.push({
-            start: tokens[start].start,
-            end: tokens[end - 1].end,
-            replacement
+        if (values.length && onlyLiterals) {
+          tables.push({
+            name: name.text,
+            literal: source.slice(open.start, tokens[closeIdx].end)
           });
         }
+      }
+      return tables;
+    }
 
-        let output = source;
-        for (let i = replacements.length - 1; i >= 0; i--) {
-          const r = replacements[i];
-          output = output.slice(0, r.start) + r.replacement + output.slice(r.end);
+    function decompileLua(source) {
+      const normalized = normalizeLuauSyntax(source);
+      const tables = extractConstantTables(normalized);
+      const header = tables.length
+        ? "-- extracted constant tables:\n" +
+          tables.map((t) => `-- ${t.name} = ${t.literal}`).join("\n") +
+          "\n\n"
+        : "";
+      return header + normalized;
+    }
+
+    const sourceInput = document.getElementById("sourceInput");
+    const outputView = document.getElementById("outputView");
+    const inputGutter = document.getElementById("inputGutter");
+    const outputGutter = document.getElementById("outputGutter");
+    const inputStats = document.getElementById("inputStats");
+    const outputStats = document.getElementById("outputStats");
+    const outputInfo = document.getElementById("outputInfo");
+    const statusEl = document.getElementById("status");
+
+    function updateGutter(gutterEl, text) {
+      const lines = text ? text.split("\n").length : 1;
+      let s = "";
+      for (let i = 1; i <= lines; i++) {
+        s += i + (i < lines ? "\n" : "");
+      }
+      gutterEl.textContent = s;
+    }
+
+    function updateStats() {
+      const inText = sourceInput.value;
+      const outText = outputView.textContent;
+      const inLines = inText ? inText.split("\n").length : 0;
+      const outLines = outText ? outText.split("\n").length : 0;
+      inputStats.textContent = `${inLines} LINES · ${inText.length} CHARS`;
+      outputStats.textContent = `${outLines} LINES · ${outText.length} CHARS`;
+      updateGutter(inputGutter, inText);
+      updateGutter(outputGutter, outText);
+    }
+
+    async function copyText(text, btn, defaultLabel) {
+      if (!text) {
+        btn.textContent = "EMPTY";
+        setTimeout(() => (btn.textContent = defaultLabel), 900);
+        return;
+      }
+      let ok = false;
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+          ok = true;
         }
+      } catch (_) {}
 
-        return { output, rewriteCount: replacements.length };
-      }
-
-      function findConstantTables(source) {
-        const tokens = luaTokens(source);
-        const tables = [];
-
-        for (let i = 0; i < tokens.length - 3; i++) {
-          const declaration = tokens[i];
-          const variable = tokens[i + 1];
-          const assignment = tokens[i + 2];
-          const opening = tokens[i + 3];
-
-          if (declaration.text !== "local" || variable.kind !== "name") continue;
-          if (assignment.text !== "=" || opening.text !== "{") continue;
-
-          const closingIndex = matchingBracket(tokens, i + 3);
-          if (closingIndex === null) continue;
-
-          const values = tokens.slice(i + 4, closingIndex);
-          const containsOnlyLiterals =
-            values.length > 0 &&
-            values.every(
-              (tok) =>
-                tok.kind === "number" ||
-                tok.kind === "string" ||
-                tok.kind === "longstring" ||
-                LITERAL_TOKENS.has(tok.text)
-            );
-
-          if (containsOnlyLiterals) {
-            const literals = values.filter(
-              (tok) =>
-                tok.kind === "number" ||
-                tok.kind === "string" ||
-                tok.kind === "longstring" ||
-                tok.text === "true" ||
-                tok.text === "false" ||
-                tok.text === "nil"
-            );
-            tables.push({
-              name: variable.text,
-              start: opening.start,
-              end: tokens[closingIndex].end,
-              entries: literals.map((t) => t.text)
-            });
-          }
-        }
-
-        return tables;
-      }
-
-      function decompileStatic(source) {
-        const stripped = stripComments(source);
-        const { output: normalized, rewriteCount } = normalizeLuauSyntax(stripped);
-        const tables = findConstantTables(normalized);
-
-        // Collapse excessive blank lines left by stripped comments
-        const cleanedBody = normalized.replace(/\n{3,}/g, "\n\n").trim();
-
-        const headerLines = [
-          "-- ====================================================================",
-          "-- UNNAMED DECOMPILER // STATIC DEOBFUSCATION OUTPUT",
-          `-- Constant Tables Detected: ${tables.length}`,
-          `-- Compound Assignments Rewritten: ${rewriteCount}`,
-          "-- Mode: Browser Static Engine (Lua 5.1 runtime tracing disabled)",
-          "-- ===================================================================="
-        ];
-
-        if (tables.length > 0) {
-          headerLines.push("--");
-          headerLines.push("-- [RECOVERED CONSTANT TABLES]");
-          for (const tbl of tables) {
-            headerLines.push(`--   local ${tbl.name} (${tbl.entries.length} entries):`);
-            tbl.entries.slice(0, 24).forEach((val, idx) => {
-              headerLines.push(`--     [${idx + 1}] = ${val}`);
-            });
-            if (tbl.entries.length > 24) {
-              headerLines.push(`--     ... (${tbl.entries.length - 24} more entries)`);
-            }
-          }
-          headerLines.push("-- ====================================================================");
-        }
-
-        return {
-          code: headerLines.join("\n") + "\n\n" + cleanedBody + "\n",
-          tableCount: tables.length,
-          rewriteCount
-        };
-      }
-
-      // =====================================================================
-      // UI Wiring & Helpers
-      // =====================================================================
-      const sourceInput = document.getElementById("sourceInput");
-      const decompiledOutput = document.getElementById("decompiledOutput");
-      const lineNumbers = document.getElementById("lineNumbers");
-      const decompileBtn = document.getElementById("decompileBtn");
-      const copyBtn = document.getElementById("copyBtn");
-      const copyBtnLabel = document.getElementById("copyBtnLabel");
-      const copyInputBtn = document.getElementById("copyInputBtn");
-      const downloadBtn = document.getElementById("downloadBtn");
-      const clearInputBtn = document.getElementById("clearInputBtn");
-      const statusDot = document.getElementById("statusDot");
-      const statusText = document.getElementById("statusText");
-      const inputStats = document.getElementById("inputStats");
-      const outputStats = document.getElementById("outputStats");
-      const constCountBadge = document.getElementById("constCountBadge");
-      const rewriteCountBadge = document.getElementById("rewriteCountBadge");
-      const noticeBar = document.getElementById("noticeBar");
-
-      let lastDecompiled = "";
-      let noticeTimer = null;
-      let copyResetTimer = null;
-
-      function setStatus(label, pulsing = false) {
-        statusText.textContent = label;
-        if (pulsing) {
-          statusDot.classList.add("pulse");
-        } else {
-          statusDot.classList.remove("pulse");
-        }
-      }
-
-      function showNotice(message) {
-        noticeBar.textContent = message;
-        noticeBar.classList.remove("hidden");
-        clearTimeout(noticeTimer);
-        noticeTimer = setTimeout(() => {
-          noticeBar.classList.add("hidden");
-        }, 3200);
-      }
-
-      function updateStats(text, element) {
-        const lines = text.length === 0 ? 0 : text.split("\n").length;
-        element.textContent = `${lines} lines · ${text.length} chars`;
-      }
-
-      function renderOutput(text) {
-        decompiledOutput.textContent = text;
-        const count = Math.max(1, text.split("\n").length);
-        let nums = "";
-        for (let i = 1; i <= count; i++) {
-          nums += i + (i < count ? "\n" : "");
-        }
-        lineNumbers.textContent = nums;
-        updateStats(text, outputStats);
-      }
-
-      sourceInput.addEventListener("input", () => {
-        updateStats(sourceInput.value, inputStats);
-      });
-
-      clearInputBtn.addEventListener("click", () => {
-        sourceInput.value = "";
-        updateStats("", inputStats);
-        lastDecompiled = "";
-        renderOutput("-- Decompiled output will appear here after clicking DECOMPILE.");
-        constCountBadge.textContent = "0 TABLES";
-        rewriteCountBadge.textContent = "0 REWRITES";
-        copyBtn.disabled = true;
-        downloadBtn.disabled = true;
-        setStatus("READY");
-      });
-
-      decompileBtn.addEventListener("click", () => {
-        const raw = sourceInput.value;
-        if (!raw.trim()) {
-          showNotice("Paste Lua or Luau source code before decompiling.");
-          sourceInput.focus();
-          return;
-        }
-
-        setStatus("PROCESSING", true);
-        decompileBtn.disabled = true;
-
-        setTimeout(() => {
-          try {
-            const result = decompileStatic(raw);
-            lastDecompiled = result.code;
-            renderOutput(result.code);
-            constCountBadge.textContent = `${result.tableCount} ${result.tableCount === 1 ? "TABLE" : "TABLES"}`;
-            rewriteCountBadge.textContent = `${result.rewriteCount} ${result.rewriteCount === 1 ? "REWRITE" : "REWRITES"}`;
-            copyBtn.disabled = false;
-            downloadBtn.disabled = false;
-            setStatus("DONE", false);
-            showNotice(`Decompilation complete: ${result.tableCount} constant table(s), ${result.rewriteCount} rewrite(s).`);
-          } catch (err) {
-            setStatus("ERROR", false);
-            showNotice(`Decompilation error: ${err.message}`);
-          } finally {
-            decompileBtn.disabled = false;
-          }
-        }, 180);
-      });
-
-      function fallbackCopyText(text) {
-        const tempArea = document.createElement("textarea");
-        tempArea.value = text;
-        tempArea.setAttribute("readonly", "");
-        tempArea.style.position = "fixed";
-        tempArea.style.top = "-9999px";
-        tempArea.style.left = "-9999px";
-        tempArea.style.opacity = "0";
-        document.body.appendChild(tempArea);
-
-        const selection = document.getSelection();
-        const savedRange = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
-
-        tempArea.focus();
-        tempArea.select();
-        tempArea.setSelectionRange(0, tempArea.value.length);
-
-        let copied = false;
+      if (!ok) {
+        const helper = document.createElement("textarea");
+        helper.value = text;
+        helper.setAttribute("readonly", "");
+        helper.style.position = "fixed";
+        helper.style.left = "-9999px";
+        document.body.appendChild(helper);
+        helper.focus();
+        helper.select();
+        helper.setSelectionRange(0, text.length);
         try {
-          copied = document.execCommand("copy");
-        } catch (e) {
-          copied = false;
-        } finally {
-          document.body.removeChild(tempArea);
-          if (selection && savedRange) {
-            selection.removeAllRanges();
-            selection.addRange(savedRange);
-          }
+          ok = document.execCommand("copy");
+        } catch (_) {
+          ok = false;
         }
-
-        return copied;
+        document.body.removeChild(helper);
       }
 
-      async function copyToClipboard(text) {
-        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-          try {
-            await navigator.clipboard.writeText(text);
-            return true;
-          } catch (e) {
-            // Fall back to execCommand for sandboxed iframes or strict permission policies
-          }
-        }
-        return fallbackCopyText(text);
-      }
+      btn.textContent = ok ? "COPIED!" : "FAILED";
+      setTimeout(() => (btn.textContent = defaultLabel), 1100);
+    }
 
-      function setCopyButtonFeedback(label, durationMs = 1600) {
-        clearTimeout(copyResetTimer);
-        copyBtnLabel.textContent = label;
-        copyResetTimer = setTimeout(() => {
-          copyBtnLabel.textContent = "COPY";
-        }, durationMs);
-      }
+    document.getElementById("decompileBtn").addEventListener("click", () => {
+      statusEl.textContent = "PROCESSING";
+      const result = decompileLua(sourceInput.value);
+      outputView.textContent = result;
+      outputInfo.textContent = result ? "READY" : "EMPTY";
+      statusEl.textContent = "DONE";
+      updateStats();
+    });
 
-      async function copyDecompiled() {
-        const text = lastDecompiled || (decompiledOutput.textContent || "");
-        if (!lastDecompiled || !text.trim()) {
-          setCopyButtonFeedback("EMPTY");
-          showNotice("Nothing to copy yet. Run DECOMPILE first.");
-          return;
-        }
+    const copyBtn = document.getElementById("copyBtn");
+    copyBtn.addEventListener("click", () => copyText(outputView.textContent, copyBtn, "COPY"));
 
-        const copied = await copyToClipboard(text);
-        if (copied) {
-          setCopyButtonFeedback("COPIED!");
-          showNotice("Decompiled source copied to clipboard.");
-        } else {
-          setCopyButtonFeedback("FAILED");
-          showNotice("Copy failed. Select and copy manually from the output pane.");
-        }
-      }
+    const copyInputBtn = document.getElementById("copyInputBtn");
+    copyInputBtn.addEventListener("click", () => copyText(sourceInput.value, copyInputBtn, "COPY INPUT"));
 
-      copyBtn.addEventListener("click", copyDecompiled);
+    document.getElementById("downloadBtn").addEventListener("click", () => {
+      const content = outputView.textContent;
+      if (!content) return;
+      const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "script.deobf.lua";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    });
 
-      copyInputBtn.addEventListener("click", async () => {
-        const text = sourceInput.value;
-        if (!text) {
-          showNotice("Source editor is empty.");
-          return;
-        }
-        const copied = await copyToClipboard(text);
-        if (copied) {
-          copyInputBtn.textContent = "Copied!";
-          showNotice("Source code copied to clipboard.");
-          setTimeout(() => {
-            copyInputBtn.textContent = "Copy";
-          }, 1600);
-        } else {
-          showNotice("Copy failed. Select and copy manually from the source editor.");
-        }
-      });
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      sourceInput.value = "";
+      outputView.textContent = "";
+      outputInfo.textContent = "IDLE";
+      statusEl.textContent = "READY";
+      updateStats();
+    });
 
-      downloadBtn.addEventListener("click", () => {
-        if (!lastDecompiled) return;
+    sourceInput.addEventListener("input", updateStats);
+    sourceInput.addEventListener("scroll", () => {
+      inputGutter.scrollTop = sourceInput.scrollTop;
+    });
+    outputView.addEventListener("scroll", () => {
+      outputGutter.scrollTop = outputView.scrollTop;
+    });
 
-        const blob = new Blob([lastDecompiled], { type: "text/plain;charset=utf-8" });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = "script.deobf.lua";
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        URL.revokeObjectURL(url);
-
-        showNotice("Downloaded script.deobf.lua");
-      });
-
-      // Initialize counters
-      updateStats("", inputStats);
-      updateStats("", outputStats);
-    })();
+    updateStats();
   </script>
 </body>
 </html>
