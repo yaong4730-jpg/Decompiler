@@ -203,6 +203,8 @@
       color: var(--neon-white);
       white-space: pre;
       tab-size: 2;
+      user-select: text;
+      -webkit-user-select: text;
     }
 
     .stat-badge {
@@ -273,6 +275,13 @@
             </h2>
           </div>
           <div class="flex items-center gap-3 shrink-0 text-xs">
+            <button
+              id="copyInputBtn"
+              type="button"
+              class="link-action uppercase tracking-wider cursor-pointer"
+            >
+              Copy
+            </button>
             <button
               id="clearInputBtn"
               type="button"
@@ -759,6 +768,7 @@
       const decompileBtn = document.getElementById("decompileBtn");
       const copyBtn = document.getElementById("copyBtn");
       const copyBtnLabel = document.getElementById("copyBtnLabel");
+      const copyInputBtn = document.getElementById("copyInputBtn");
       const downloadBtn = document.getElementById("downloadBtn");
       const clearInputBtn = document.getElementById("clearInputBtn");
       const statusDot = document.getElementById("statusDot");
@@ -771,6 +781,7 @@
 
       let lastDecompiled = "";
       let noticeTimer = null;
+      let copyResetTimer = null;
 
       function setStatus(label, pulsing = false) {
         statusText.textContent = label;
@@ -853,17 +864,22 @@
         }, 180);
       });
 
-      copyBtn.addEventListener("click", () => {
-        if (!lastDecompiled) return;
-
-        // Safe clipboard copy compatible with iframe sandboxes
+      function fallbackCopyText(text) {
         const tempArea = document.createElement("textarea");
-        tempArea.value = lastDecompiled;
+        tempArea.value = text;
+        tempArea.setAttribute("readonly", "");
         tempArea.style.position = "fixed";
+        tempArea.style.top = "-9999px";
+        tempArea.style.left = "-9999px";
         tempArea.style.opacity = "0";
         document.body.appendChild(tempArea);
+
+        const selection = document.getSelection();
+        const savedRange = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+
         tempArea.focus();
         tempArea.select();
+        tempArea.setSelectionRange(0, tempArea.value.length);
 
         let copied = false;
         try {
@@ -872,16 +888,70 @@
           copied = false;
         } finally {
           document.body.removeChild(tempArea);
+          if (selection && savedRange) {
+            selection.removeAllRanges();
+            selection.addRange(savedRange);
+          }
         }
 
+        return copied;
+      }
+
+      async function copyToClipboard(text) {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          try {
+            await navigator.clipboard.writeText(text);
+            return true;
+          } catch (e) {
+            // Fall back to execCommand for sandboxed iframes or strict permission policies
+          }
+        }
+        return fallbackCopyText(text);
+      }
+
+      function setCopyButtonFeedback(label, durationMs = 1600) {
+        clearTimeout(copyResetTimer);
+        copyBtnLabel.textContent = label;
+        copyResetTimer = setTimeout(() => {
+          copyBtnLabel.textContent = "COPY";
+        }, durationMs);
+      }
+
+      async function copyDecompiled() {
+        const text = lastDecompiled || (decompiledOutput.textContent || "");
+        if (!lastDecompiled || !text.trim()) {
+          setCopyButtonFeedback("EMPTY");
+          showNotice("Nothing to copy yet. Run DECOMPILE first.");
+          return;
+        }
+
+        const copied = await copyToClipboard(text);
         if (copied) {
-          copyBtnLabel.textContent = "COPIED!";
+          setCopyButtonFeedback("COPIED!");
           showNotice("Decompiled source copied to clipboard.");
-          setTimeout(() => {
-            copyBtnLabel.textContent = "COPY";
-          }, 1800);
         } else {
+          setCopyButtonFeedback("FAILED");
           showNotice("Copy failed. Select and copy manually from the output pane.");
+        }
+      }
+
+      copyBtn.addEventListener("click", copyDecompiled);
+
+      copyInputBtn.addEventListener("click", async () => {
+        const text = sourceInput.value;
+        if (!text) {
+          showNotice("Source editor is empty.");
+          return;
+        }
+        const copied = await copyToClipboard(text);
+        if (copied) {
+          copyInputBtn.textContent = "Copied!";
+          showNotice("Source code copied to clipboard.");
+          setTimeout(() => {
+            copyInputBtn.textContent = "Copy";
+          }, 1600);
+        } else {
+          showNotice("Copy failed. Select and copy manually from the source editor.");
         }
       });
 
