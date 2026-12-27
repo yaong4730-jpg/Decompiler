@@ -1,637 +1,910 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>unnamed decompiler</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
   <style>
     :root {
-      --bg: #050506;
-      --surface: #0c0c0f;
-      --card: #121216;
-      --border: #23232b;
-      --text: #f5f5f7;
-      --muted: #8e8e9c;
-      --accent: #ffffff;
-      --accent-fg: #050506;
-      --ok: #34d399;
-      --warn: #fbbf24;
-      --err: #f87171;
+      --bg-void: #000000;
+      --bg-surface: #0a0a0a;
+      --bg-elevated: #111111;
+      --neon-white: #ffffff;
+      --dim-white: rgba(255, 255, 255, 0.55);
+      --border-dim: rgba(255, 255, 255, 0.22);
+      --border-bright: rgba(255, 255, 255, 0.85);
+      --glow-sm: 0 0 8px rgba(255, 255, 255, 0.35);
+      --glow-md: 0 0 14px rgba(255, 255, 255, 0.65);
+      --glow-lg: 0 0 24px rgba(255, 255, 255, 0.85), 0 0 6px rgba(255, 255, 255, 0.9);
     }
 
     * {
       box-sizing: border-box;
-      margin: 0;
-      padding: 0;
     }
 
     html, body {
-      height: 100%;
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
-      -webkit-font-smoothing: antialiased;
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-void);
+      color: var(--neon-white);
+      font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      min-height: 100vh;
+      overflow-x: hidden;
     }
 
-    .app {
-      min-height: 100%;
-      display: flex;
-      flex-direction: column;
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 18px 16px 28px;
-      gap: 14px;
+    /* Subtle monochrome grid background */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+      background-size: 32px 32px;
+      pointer-events: none;
+      z-index: 0;
     }
 
-    .topbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 4px 2px;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 700;
-      font-size: 16px;
-      letter-spacing: -0.02em;
-    }
-
-    .brand-mark {
-      width: 24px;
-      height: 24px;
-      border-radius: 7px;
-      background: var(--accent);
-      color: var(--accent-fg);
-      display: grid;
-      place-items: center;
-      font-size: 12px;
-      font-weight: 900;
-    }
-
-    .badge {
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      padding: 5px 10px;
-      border-radius: 999px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      color: var(--text);
-      white-space: nowrap;
-    }
-
-    .badge.ok { border-color: rgba(52, 211, 153, 0.45); color: var(--ok); }
-    .badge.warn { border-color: rgba(251, 191, 36, 0.45); color: var(--warn); }
-    .badge.err { border-color: rgba(248, 113, 113, 0.45); color: var(--err); }
-
-    .hero {
-      background: linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.01) 100%), var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 18px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-    }
-
-    .hero-copy h1 {
-      font-size: 20px;
-      font-weight: 800;
-      letter-spacing: -0.03em;
-    }
-
-    .hero-copy p {
-      margin-top: 4px;
-      font-size: 13px;
-      color: var(--muted);
-    }
-
-    .hero-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      width: 100%;
-    }
-
-    @media (min-width: 720px) {
-      .hero-actions {
-        width: auto;
-      }
-    }
-
-    button, .file-label {
-      appearance: none;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text);
-      border-radius: 11px;
-      padding: 10px 14px;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 7px;
-      user-select: none;
-    }
-
-    button:hover, .file-label:hover {
-      border-color: #3f3f4d;
-      background: #17171d;
-    }
-
-    button:active, .file-label:active {
-      transform: scale(0.98);
-    }
-
-    button.primary {
-      background: var(--accent);
-      color: var(--accent-fg);
-      border-color: var(--accent);
-      padding: 11px 20px;
-    }
-
-    button.primary:hover {
-      background: #e5e5ea;
-      border-color: #e5e5ea;
-    }
-
-    input[type="file"] {
-      display: none;
-    }
-
-    .meta-strip {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .chip {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 7px 11px;
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    .chip strong {
-      color: var(--text);
-      font-weight: 700;
-    }
-
-    .grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 14px;
-      flex: 1;
-      min-height: 460px;
-    }
-
-    @media (min-width: 900px) {
-      .grid {
-        grid-template-columns: 1fr 1fr;
-      }
-    }
-
-    .pane {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      min-height: 320px;
-    }
-
-    .pane.drop-active {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 1px var(--accent);
-    }
-
-    .pane-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 11px 14px;
-      border-bottom: 1px solid var(--border);
-      background: rgba(255,255,255,0.015);
-      gap: 8px;
-    }
-
-    .pane-title {
-      font-size: 12px;
-      font-weight: 800;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--muted);
-    }
-
-    .pane-meta {
-      font-size: 11px;
-      color: var(--muted);
-      font-variant-numeric: tabular-nums;
-    }
-
-    .editor-wrap {
+    .app-shell {
       position: relative;
-      flex: 1;
-      display: flex;
-      background: var(--surface);
+      z-index: 1;
     }
 
-    textarea {
-      width: 100%;
-      height: 100%;
-      min-height: 320px;
+    .neon-title {
+      color: var(--neon-white);
+      text-shadow: 0 0 10px rgba(255, 255, 255, 0.75), 0 0 24px rgba(255, 255, 255, 0.35);
+      letter-spacing: 0.14em;
+    }
+
+    .neon-panel {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-dim);
+      box-shadow: 0 0 18px rgba(255, 255, 255, 0.06);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .neon-panel:focus-within {
+      border-color: var(--border-bright);
+      box-shadow: 0 0 16px rgba(255, 255, 255, 0.22), inset 0 0 12px rgba(255, 255, 255, 0.04);
+    }
+
+    .panel-header {
+      background-color: var(--bg-elevated);
+      border-bottom: 1px solid var(--border-dim);
+    }
+
+    .status-pill {
+      border: 1px solid var(--border-bright);
+      background-color: var(--bg-void);
+      box-shadow: var(--glow-sm);
+      letter-spacing: 0.12em;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background-color: var(--neon-white);
+      box-shadow: var(--glow-md);
+    }
+
+    .status-dot.pulse {
+      animation: neonPulse 0.8s ease-in-out infinite alternate;
+    }
+
+    @keyframes neonPulse {
+      from {
+        opacity: 0.35;
+        box-shadow: 0 0 2px rgba(255, 255, 255, 0.3);
+      }
+      to {
+        opacity: 1;
+        box-shadow: 0 0 12px rgba(255, 255, 255, 1);
+      }
+    }
+
+    /* Buttons */
+    .btn-primary {
+      background-color: var(--neon-white);
+      color: var(--bg-void);
+      border: 1px solid var(--neon-white);
+      box-shadow: var(--glow-md);
+      letter-spacing: 0.16em;
+      transition: all 0.2s ease;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      box-shadow: var(--glow-lg);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active:not(:disabled) {
+      transform: translateY(0);
+      box-shadow: var(--glow-sm);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background-color: var(--bg-void);
+      color: var(--neon-white);
+      border: 1px solid rgba(255, 255, 255, 0.6);
+      box-shadow: 0 0 8px rgba(255, 255, 255, 0.15);
+      letter-spacing: 0.12em;
+      transition: all 0.2s ease;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background-color: var(--neon-white);
+      color: var(--bg-void);
+      border-color: var(--neon-white);
+      box-shadow: var(--glow-md);
+    }
+
+    .btn-secondary:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn-secondary:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .link-action {
+      color: var(--dim-white);
+      transition: color 0.15s ease, text-shadow 0.15s ease;
+    }
+
+    .link-action:hover {
+      color: var(--neon-white);
+      text-shadow: 0 0 8px rgba(255, 255, 255, 0.7);
+    }
+
+    /* Code areas */
+    .code-textarea {
+      background-color: var(--bg-void);
+      color: var(--neon-white);
+      caret-color: var(--neon-white);
       resize: none;
-      border: 0;
-      outline: 0;
-      background: transparent;
-      color: var(--text);
-      padding: 14px 16px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-      font-size: 13px;
-      line-height: 1.6;
+      outline: none;
+      line-height: 1.65;
       tab-size: 2;
     }
 
-    .toast {
-      position: fixed;
-      bottom: 20px;
-      left: 50%;
-      transform: translateX(-50%) translateY(16px);
-      background: var(--accent);
-      color: var(--accent-fg);
-      padding: 9px 16px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 800;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.18s ease, transform 0.18s ease;
-      z-index: 50;
+    .code-textarea::placeholder {
+      color: rgba(255, 255, 255, 0.28);
     }
 
-    .toast.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
+    .code-output-wrap {
+      background-color: var(--bg-void);
+      line-height: 1.65;
+      overflow: auto;
+    }
+
+    .line-numbers {
+      color: rgba(255, 255, 255, 0.32);
+      border-right: 1px solid rgba(255, 255, 255, 0.12);
+      user-select: none;
+      text-align: right;
+      min-width: 3rem;
+    }
+
+    .code-output {
+      color: var(--neon-white);
+      white-space: pre;
+      tab-size: 2;
+    }
+
+    .stat-badge {
+      background-color: var(--bg-void);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    /* Custom monochrome scrollbars */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #000000;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.3);
+      border: 1px solid #000000;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.7);
+      box-shadow: 0 0 8px rgba(255, 255, 255, 0.7);
     }
   </style>
 </head>
-<body>
-  <div class="app">
-    <header class="topbar">
-      <div class="brand">
-        <span class="brand-mark">▲</span>
-        <span>unnamed decompiler</span>
+<body class="bg-black text-white antialiased">
+  <div class="app-shell min-h-screen flex flex-col px-4 py-6 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-white/20">
+      <div>
+        <div class="flex items-center gap-3">
+          <svg
+            class="w-6 h-6 text-white shrink-0"
+            style="filter: drop-shadow(0 0 6px rgba(255,255,255,0.8));"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+          >
+            <path d="M12 2L4 7v10l8 5 8-5V7l-8-5z" />
+            <path d="M12 22V12" />
+            <path d="M20 7l-8 5-8-5" />
+          </svg>
+          <h1 class="neon-title text-xl sm:text-2xl lg:text-3xl font-bold uppercase">
+            unnamed decompiler
+          </h1>
+        </div>
       </div>
-      <div id="statusBadge" class="badge">READY</div>
+
+      <div class="status-pill inline-flex items-center gap-2.5 px-4 py-2 text-xs font-semibold uppercase self-start sm:self-auto">
+        <span id="statusDot" class="status-dot"></span>
+        <span id="statusText">READY</span>
+      </div>
     </header>
 
-    <section class="hero">
-      <div class="hero-copy">
-        <h1>Lua 5.1 / Luau Deobfuscator &amp; Normalizer</h1>
-        <p id="fileSub">파일을 드래그하거나 내 파일에서 선택해 붙여넣고 디컴파일하세요.</p>
-      </div>
-      <div class="hero-actions">
-        <label class="file-label" for="fileInput">내 파일</label>
-        <input id="fileInput" type="file" accept=".lua,.luau,.txt,*/*" />
-        <button id="decompileBtn" class="primary" type="button">DECOMPILE</button>
-        <button id="copyBtn" type="button">COPY</button>
-        <button id="downloadBtn" type="button">DOWNLOAD</button>
-        <button id="clearBtn" type="button">CLEAR</button>
-      </div>
-    </section>
+    <!-- Main Dual-Pane Editor Layout -->
+    <main class="flex-1 grid grid-cols-1 lg:grid-cols-2 gap-6 py-6">
 
-    <section class="meta-strip">
-      <div class="chip">Tables: <strong id="statTables">0</strong></div>
-      <div class="chip">Inlined: <strong id="statInlined">0</strong></div>
-      <div class="chip">Signatures: <strong id="statSigs">none</strong></div>
-      <div class="chip">URLs: <strong id="statUrls">0</strong></div>
-      <div class="chip">Remotes: <strong id="statRemotes">0</strong></div>
-    </section>
-
-    <main class="grid">
-      <section id="inputPane" class="pane">
-        <div class="pane-head">
-          <span class="pane-title">Input Source</span>
-          <span id="inputMeta" class="pane-meta">0L · 0C</span>
+      <!-- Input Pane -->
+      <section class="neon-panel flex flex-col min-h-[380px] lg:min-h-[500px]">
+        <div class="panel-header flex items-center justify-between gap-2 px-4 py-3">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-white/40 text-xs">&gt;_</span>
+            <h2 class="text-xs sm:text-sm font-semibold uppercase tracking-widest truncate">
+              Source Code (Lua / Luau / Obfuscated)
+            </h2>
+          </div>
+          <div class="flex items-center gap-3 shrink-0 text-xs">
+            <button
+              id="clearInputBtn"
+              type="button"
+              class="link-action uppercase tracking-wider cursor-pointer"
+            >
+              Clear
+            </button>
+          </div>
         </div>
-        <div class="editor-wrap">
-          <textarea id="inputEditor" spellcheck="false" placeholder="-- 여기에 Lua / Luau 소스를 붙여넣거나 파일을 업로드하세요"></textarea>
+
+        <textarea
+          id="sourceInput"
+          class="code-textarea flex-1 w-full p-4 text-xs sm:text-sm"
+          spellcheck="false"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+        ></textarea>
+
+        <div class="panel-header px-4 py-2 flex items-center justify-between text-[11px] text-white/50 border-t border-b-0 border-white/15">
+          <span id="inputStats">0 lines · 0 chars</span>
+          <span class="uppercase tracking-wider">UTF-8</span>
         </div>
       </section>
 
-      <section id="outputPane" class="pane">
-        <div class="pane-head">
-          <span class="pane-title">Decompiled Output</span>
-          <span id="outputMeta" class="pane-meta">0L · 0C</span>
+      <!-- Output Pane -->
+      <section class="neon-panel flex flex-col min-h-[380px] lg:min-h-[500px]">
+        <div class="panel-header flex items-center justify-between gap-2 px-4 py-3">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-white/40 text-xs">#</span>
+            <h2 class="text-xs sm:text-sm font-semibold uppercase tracking-widest truncate">
+              Decompiled Source
+            </h2>
+          </div>
+          <div id="outputBadges" class="hidden sm:flex items-center gap-2 text-[10px] uppercase tracking-wider">
+            <span id="constCountBadge" class="stat-badge px-2 py-0.5">0 TABLES</span>
+            <span id="rewriteCountBadge" class="stat-badge px-2 py-0.5">0 REWRITES</span>
+          </div>
         </div>
-        <div class="editor-wrap">
-          <textarea id="outputEditor" spellcheck="false" readonly placeholder="-- 디컴파일 결과가 여기에 표시됩니다"></textarea>
+
+        <div id="outputWrap" class="code-output-wrap flex-1 flex text-xs sm:text-sm">
+          <div id="lineNumbers" class="line-numbers py-4 px-3 shrink-0">1</div>
+          <pre id="decompiledOutput" class="code-output flex-1 p-4 m-0">-- Decompiled output will appear here after clicking DECOMPILE.</pre>
+        </div>
+
+        <div class="panel-header px-4 py-2 flex items-center justify-between text-[11px] text-white/50 border-t border-b-0 border-white/15">
+          <span id="outputStats">0 lines · 0 chars</span>
+          <span class="uppercase tracking-wider">LUA 5.1</span>
         </div>
       </section>
     </main>
+
+    <!-- Action Bar -->
+    <section class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 pb-6">
+      <button
+        id="decompileBtn"
+        type="button"
+        class="btn-primary px-8 py-3.5 text-sm font-bold uppercase cursor-pointer flex items-center justify-center gap-2.5"
+      >
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <polygon points="5 3 19 12 5 21 5 3"></polygon>
+        </svg>
+        <span>DECOMPILE</span>
+      </button>
+
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+        <button
+          id="copyBtn"
+          type="button"
+          class="btn-secondary px-6 py-3.5 text-xs sm:text-sm font-semibold uppercase cursor-pointer flex items-center justify-center gap-2"
+          disabled
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="9" y="9" width="13" height="13"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+          <span id="copyBtnLabel">COPY</span>
+        </button>
+
+        <button
+          id="downloadBtn"
+          type="button"
+          class="btn-secondary px-6 py-3.5 text-xs sm:text-sm font-semibold uppercase cursor-pointer flex items-center justify-center gap-2"
+          disabled
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>DOWNLOAD DECOMPILED SOURCE</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Status Notification Bar -->
+    <div
+      id="noticeBar"
+      class="hidden mb-4 px-4 py-2.5 text-xs uppercase tracking-wider border border-white/60 bg-black text-white"
+      style="box-shadow: 0 0 10px rgba(255,255,255,0.2);"
+    ></div>
   </div>
 
-  <div id="toast" class="toast">COPIED</div>
-
   <script>
-    const COMPOUND_OPS = ["+=", "-=", "*=", "/=", "%=", "..=", "^="];
-    const LUA_KEYWORDS = new Set([
-      "and","break","do","else","elseif","end","false","for","function",
-      "if","in","local","nil","not","or","repeat","return","then","true","until","while"
-    ]);
+    (() => {
+      // =====================================================================
+      // Constants ported directly from the Python Prometheus deobfuscator
+      // =====================================================================
+      const COMPOUND_ASSIGNMENT_OPERATORS = new Set([
+        "+=", "-=", "*=", "/=", "%=", "..=", "^="
+      ]);
 
-    const inputEditor = document.getElementById("inputEditor");
-    const outputEditor = document.getElementById("outputEditor");
-    const fileInput = document.getElementById("fileInput");
-    const fileSub = document.getElementById("fileSub");
-    const statusBadge = document.getElementById("statusBadge");
-    const inputPane = document.getElementById("inputPane");
-    const toast = document.getElementById("toast");
+      const LUA_KEYWORDS = new Set([
+        "and", "break", "do", "else", "elseif", "end", "false", "for", "function",
+        "if", "in", "local", "nil", "not", "or", "repeat", "return", "then", "true",
+        "until", "while"
+      ]);
 
-    let loadedFileName = "script";
+      const BINARY_OPERATORS = new Set([
+        "+", "-", "*", "/", "%", "^", "..", "and", "or",
+        "==", "~=", "<", ">", "<=", ">="
+      ]);
 
-    function showToast(msg) {
-      toast.textContent = msg;
-      toast.classList.add("show");
-      clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => toast.classList.remove("show"), 1400);
-    }
+      const UNARY_OPERATORS = new Set(["-", "#", "not"]);
+      const LITERAL_TOKENS = new Set(["true", "false", "nil", ",", ";", "-", "+"]);
 
-    function setStatus(text, kind = "") {
-      statusBadge.textContent = text;
-      statusBadge.className = "badge" + (kind ? " " + kind : "");
-    }
+      // Combined tokenizer pattern matching the Python TOKEN_PATTERN
+      const TOKEN_REGEX = new RegExp(
+        [
+          "(?<longcomment>--\\[(?<ceq>=*)\\[[\\s\\S]*?\\]\\k<ceq>\\])",
+          "(?<comment>--[^\\n]*)",
+          "(?<longstring>\\[(?<seq>=*)\\[[\\s\\S]*?\\]\\k<seq>\\])",
+          "(?<string>\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*')",
+          "(?<name>[a-zA-Z_][a-zA-Z_0-9]*)",
+          "(?<number>0[xX][0-9a-fA-F]+(?:\\.[0-9a-fA-F]+)?(?:[pP][+-]?\\d+)?|(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:[eE][+-]?\\d+)?)",
+          "(?<operator>\\.\\.=|\\.\\.\\.|[+*/%^=-]=|~=|<=|>=|\\.\\.|\\S)"
+        ].join("|"),
+        "g"
+      );
 
-    function updateMeta() {
-      const inVal = inputEditor.value;
-      const outVal = outputEditor.value;
-      const inLines = inVal ? inVal.split(/\r?\n/).length : 0;
-      const outLines = outVal ? outVal.split(/\r?\n/).length : 0;
-      document.getElementById("inputMeta").textContent = `${inLines}L · ${inVal.length}C`;
-      document.getElementById("outputMeta").textContent = `${outLines}L · ${outVal.length}C`;
-    }
+      // =====================================================================
+      // Core Static Analysis & Normalization Logic
+      // =====================================================================
+      function luaTokens(source, includeComments = false) {
+        const tokens = [];
+        TOKEN_REGEX.lastIndex = 0;
+        let match;
 
-    function decodeEscapes(str) {
-      return str
-        .replace(/\\x([0-9a-fA-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
-        .replace(/\\u\{([0-9a-fA-F]+)\}/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
-        .replace(/\\([0-9]{1,3})/g, (m, d) => {
-          const n = parseInt(d, 10);
-          return n < 128 ? String.fromCharCode(n) : m;
-        })
-        .replace(/\\n/g, "\n")
-        .replace(/\\r/g, "\r")
-        .replace(/\\t/g, "\t")
-        .replace(/\\\\/g, "\\")
-        .replace(/\\"/g, '"')
-        .replace(/\\'/g, "'");
-    }
+        while ((match = TOKEN_REGEX.exec(source)) !== null) {
+          const groups = match.groups;
+          let kind = "operator";
 
-    function normalizeCompoundAssignments(src) {
-      let out = src;
-      for (const op of COMPOUND_OPS) {
-        const baseOp = op.slice(0, -1);
-        const escapedOp = op.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        const re = new RegExp(`([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*|\[[^\]]+\])*)\s*${escapedOp}\s*([^\n;]+)`, "g");
-        out = out.replace(re, (_, lhs, rhs) => `${lhs} = ${lhs} ${baseOp} (${rhs.trim()})`);
+          if (groups.longcomment !== undefined) kind = "longcomment";
+          else if (groups.comment !== undefined) kind = "comment";
+          else if (groups.longstring !== undefined) kind = "longstring";
+          else if (groups.string !== undefined) kind = "string";
+          else if (groups.name !== undefined) kind = "name";
+          else if (groups.number !== undefined) kind = "number";
+
+          if (!includeComments && (kind === "comment" || kind === "longcomment")) {
+            continue;
+          }
+
+          tokens.push({
+            kind,
+            text: match[0],
+            start: match.index,
+            end: match.index + match[0].length
+          });
+        }
+
+        return tokens;
       }
-      return out;
-    }
 
-    function foldStringsAndConcat(src) {
-      let out = src.replace(/(["'])((?:\\.|(?!\1)[^\r\n])*)\1/g, (_, q, body) => {
-        const decoded = decodeEscapes(body)
-          .replace(/\\/g, "\\\\")
-          .replace(new RegExp(q, "g"), "\\" + q)
-          .replace(/\n/g, "\\n")
-          .replace(/\r/g, "\\r");
-        return `${q}${decoded}${q}`;
+      function luaString(value) {
+        const encoder = new TextEncoder();
+        const bytes = encoder.encode(value);
+        let result = '"';
+
+        for (const byte of bytes) {
+          if (byte === 34 || byte === 92) {
+            result += "\\" + String.fromCharCode(byte);
+          } else if (byte >= 32 && byte <= 126) {
+            result += String.fromCharCode(byte);
+          } else {
+            result += "\\" + String(byte).padStart(3, "0");
+          }
+        }
+
+        return result + '"';
+      }
+
+      function matchingBracket(tokens, start) {
+        const closing = { "(": ")", "[": "]", "{": "}" };
+        const closingValues = new Set(Object.values(closing));
+        const expected = [];
+
+        for (let i = start; i < tokens.length; i++) {
+          const tok = tokens[i];
+          if (tok.kind === "string" || tok.kind === "longstring") continue;
+
+          if (closing[tok.text]) {
+            expected.push(closing[tok.text]);
+          } else if (closingValues.has(tok.text)) {
+            if (!expected.length || tok.text !== expected.pop()) {
+              return null;
+            }
+            if (!expected.length) {
+              return i;
+            }
+          }
+        }
+        return null;
+      }
+
+      function rhsEnd(tokens, start) {
+        let index = start;
+        let needsValue = true;
+
+        while (index < tokens.length) {
+          const tok = tokens[index];
+
+          if (tok.text === "(" || tok.text === "{" || tok.text === "[") {
+            const closeIdx = matchingBracket(tokens, index);
+            if (closeIdx === null) break;
+            index = closeIdx + 1;
+            needsValue = false;
+          } else if (
+            needsValue &&
+            (UNARY_OPERATORS.has(tok.text) ||
+              tok.kind === "name" ||
+              tok.kind === "number" ||
+              tok.kind === "string" ||
+              tok.kind === "longstring")
+          ) {
+            needsValue = UNARY_OPERATORS.has(tok.text);
+            index += 1;
+          } else if (!needsValue && BINARY_OPERATORS.has(tok.text)) {
+            needsValue = true;
+            index += 1;
+          } else if (
+            !needsValue &&
+            (tok.text === "." || tok.text === ":") &&
+            index + 1 < tokens.length
+          ) {
+            index += 2;
+          } else {
+            break;
+          }
+        }
+
+        return index;
+      }
+
+      function prefixStart(tokens, end) {
+        const tok = tokens[end];
+
+        if (tok.kind === "name" && !LUA_KEYWORDS.has(tok.text)) {
+          if (end >= 2 && (tokens[end - 1].text === "." || tokens[end - 1].text === ":")) {
+            return prefixStart(tokens, end - 2);
+          }
+          return end;
+        }
+
+        if (tok.text !== "]" && tok.text !== ")") return null;
+
+        const openBracket = tok.text === "]" ? "[" : "(";
+        let depth = 1;
+        let start = end - 1;
+
+        while (start >= 0) {
+          const prev = tokens[start];
+          if (prev.kind !== "string" && prev.kind !== "longstring") {
+            if (prev.text === tok.text) depth += 1;
+            else if (prev.text === openBracket) {
+              depth -= 1;
+              if (depth === 0) break;
+            }
+          }
+          start -= 1;
+        }
+
+        if (start < 0) return null;
+
+        const prev = start > 0 ? tokens[start - 1] : null;
+        if (prev) {
+          const followsId = prev.kind === "name" && !LUA_KEYWORDS.has(prev.text);
+          const followsBracket = prev.text === "]" || prev.text === ")";
+          if (followsId || followsBracket) {
+            return prefixStart(tokens, start - 1);
+          }
+        }
+
+        return tok.text === ")" ? start : null;
+      }
+
+      function compoundTarget(source, tokens, start, operatorIndex) {
+        const lastToken = tokens[operatorIndex - 1];
+
+        if (lastToken.text === "]") {
+          for (let i = start; i < operatorIndex; i++) {
+            if (tokens[i].text !== "[") continue;
+            if (matchingBracket(tokens, i) === operatorIndex - 1) {
+              const base = source.slice(tokens[start].start, tokens[i].start);
+              const key = source.slice(tokens[i].end, lastToken.start);
+              return [base, key];
+            }
+          }
+        }
+
+        const base = source.slice(tokens[start].start, tokens[operatorIndex - 2].start);
+        return [base, luaString(lastToken.text)];
+      }
+
+      function rewriteIndexedAssignment(base, key, operator, expression, names) {
+        let suffix = 1;
+        while (names.has(`__deobf_object_${suffix}`) || names.has(`__deobf_key_${suffix}`)) {
+          suffix += 1;
+        }
+
+        const objectName = `__deobf_object_${suffix}`;
+        const keyName = `__deobf_key_${suffix}`;
+        names.add(objectName);
+        names.add(keyName);
+
+        const target = `${objectName}[${keyName}]`;
+        return (
+          `do local ${objectName} = ${base}; ` +
+          `local ${keyName} = ${key}; ` +
+          `${target} = ${target} ${operator} ${expression} end`
+        );
+      }
+
+      function stripComments(source) {
+        const commentTokens = luaTokens(source, true).filter(
+          (t) => t.kind === "comment" || t.kind === "longcomment"
+        );
+        let result = source;
+        for (let i = commentTokens.length - 1; i >= 0; i--) {
+          const tok = commentTokens[i];
+          result = result.slice(0, tok.start) + result.slice(tok.end);
+        }
+        return result;
+      }
+
+      function normalizeLuauSyntax(source) {
+        const tokens = luaTokens(source);
+        const names = new Set(tokens.filter((t) => t.kind === "name").map((t) => t.text));
+        const replacements = [];
+
+        for (let i = 0; i < tokens.length; i++) {
+          const tok = tokens[i];
+          if (tok.kind !== "operator" || !COMPOUND_ASSIGNMENT_OPERATORS.has(tok.text)) {
+            continue;
+          }
+
+          const start = prefixStart(tokens, i - 1);
+          if (start === null) continue;
+
+          const end = rhsEnd(tokens, i + 1);
+          if (end === i + 1) continue;
+
+          const target = source.slice(tokens[start].start, tok.start).trim();
+          const value = source.slice(tokens[i + 1].start, tokens[end - 1].end);
+          const expression = end === i + 2 ? value : `(${value})`;
+          const operator = tok.text.slice(0, -1);
+
+          let replacement = `${target} = ${target} ${operator} ${expression}`;
+          if (i - start > 1) {
+            const [base, key] = compoundTarget(source, tokens, start, i);
+            replacement = rewriteIndexedAssignment(base, key, operator, expression, names);
+          }
+
+          replacements.push({
+            start: tokens[start].start,
+            end: tokens[end - 1].end,
+            replacement
+          });
+        }
+
+        let output = source;
+        for (let i = replacements.length - 1; i >= 0; i--) {
+          const r = replacements[i];
+          output = output.slice(0, r.start) + r.replacement + output.slice(r.end);
+        }
+
+        return { output, rewriteCount: replacements.length };
+      }
+
+      function findConstantTables(source) {
+        const tokens = luaTokens(source);
+        const tables = [];
+
+        for (let i = 0; i < tokens.length - 3; i++) {
+          const declaration = tokens[i];
+          const variable = tokens[i + 1];
+          const assignment = tokens[i + 2];
+          const opening = tokens[i + 3];
+
+          if (declaration.text !== "local" || variable.kind !== "name") continue;
+          if (assignment.text !== "=" || opening.text !== "{") continue;
+
+          const closingIndex = matchingBracket(tokens, i + 3);
+          if (closingIndex === null) continue;
+
+          const values = tokens.slice(i + 4, closingIndex);
+          const containsOnlyLiterals =
+            values.length > 0 &&
+            values.every(
+              (tok) =>
+                tok.kind === "number" ||
+                tok.kind === "string" ||
+                tok.kind === "longstring" ||
+                LITERAL_TOKENS.has(tok.text)
+            );
+
+          if (containsOnlyLiterals) {
+            const literals = values.filter(
+              (tok) =>
+                tok.kind === "number" ||
+                tok.kind === "string" ||
+                tok.kind === "longstring" ||
+                tok.text === "true" ||
+                tok.text === "false" ||
+                tok.text === "nil"
+            );
+            tables.push({
+              name: variable.text,
+              start: opening.start,
+              end: tokens[closingIndex].end,
+              entries: literals.map((t) => t.text)
+            });
+          }
+        }
+
+        return tables;
+      }
+
+      function decompileStatic(source) {
+        const stripped = stripComments(source);
+        const { output: normalized, rewriteCount } = normalizeLuauSyntax(stripped);
+        const tables = findConstantTables(normalized);
+
+        // Collapse excessive blank lines left by stripped comments
+        const cleanedBody = normalized.replace(/\n{3,}/g, "\n\n").trim();
+
+        const headerLines = [
+          "-- ====================================================================",
+          "-- UNNAMED DECOMPILER // STATIC DEOBFUSCATION OUTPUT",
+          `-- Constant Tables Detected: ${tables.length}`,
+          `-- Compound Assignments Rewritten: ${rewriteCount}`,
+          "-- Mode: Browser Static Engine (Lua 5.1 runtime tracing disabled)",
+          "-- ===================================================================="
+        ];
+
+        if (tables.length > 0) {
+          headerLines.push("--");
+          headerLines.push("-- [RECOVERED CONSTANT TABLES]");
+          for (const tbl of tables) {
+            headerLines.push(`--   local ${tbl.name} (${tbl.entries.length} entries):`);
+            tbl.entries.slice(0, 24).forEach((val, idx) => {
+              headerLines.push(`--     [${idx + 1}] = ${val}`);
+            });
+            if (tbl.entries.length > 24) {
+              headerLines.push(`--     ... (${tbl.entries.length - 24} more entries)`);
+            }
+          }
+          headerLines.push("-- ====================================================================");
+        }
+
+        return {
+          code: headerLines.join("\n") + "\n\n" + cleanedBody + "\n",
+          tableCount: tables.length,
+          rewriteCount
+        };
+      }
+
+      // =====================================================================
+      // UI Wiring & Helpers
+      // =====================================================================
+      const sourceInput = document.getElementById("sourceInput");
+      const decompiledOutput = document.getElementById("decompiledOutput");
+      const lineNumbers = document.getElementById("lineNumbers");
+      const decompileBtn = document.getElementById("decompileBtn");
+      const copyBtn = document.getElementById("copyBtn");
+      const copyBtnLabel = document.getElementById("copyBtnLabel");
+      const downloadBtn = document.getElementById("downloadBtn");
+      const clearInputBtn = document.getElementById("clearInputBtn");
+      const statusDot = document.getElementById("statusDot");
+      const statusText = document.getElementById("statusText");
+      const inputStats = document.getElementById("inputStats");
+      const outputStats = document.getElementById("outputStats");
+      const constCountBadge = document.getElementById("constCountBadge");
+      const rewriteCountBadge = document.getElementById("rewriteCountBadge");
+      const noticeBar = document.getElementById("noticeBar");
+
+      let lastDecompiled = "";
+      let noticeTimer = null;
+
+      function setStatus(label, pulsing = false) {
+        statusText.textContent = label;
+        if (pulsing) {
+          statusDot.classList.add("pulse");
+        } else {
+          statusDot.classList.remove("pulse");
+        }
+      }
+
+      function showNotice(message) {
+        noticeBar.textContent = message;
+        noticeBar.classList.remove("hidden");
+        clearTimeout(noticeTimer);
+        noticeTimer = setTimeout(() => {
+          noticeBar.classList.add("hidden");
+        }, 3200);
+      }
+
+      function updateStats(text, element) {
+        const lines = text.length === 0 ? 0 : text.split("\n").length;
+        element.textContent = `${lines} lines · ${text.length} chars`;
+      }
+
+      function renderOutput(text) {
+        decompiledOutput.textContent = text;
+        const count = Math.max(1, text.split("\n").length);
+        let nums = "";
+        for (let i = 1; i <= count; i++) {
+          nums += i + (i < count ? "\n" : "");
+        }
+        lineNumbers.textContent = nums;
+        updateStats(text, outputStats);
+      }
+
+      sourceInput.addEventListener("input", () => {
+        updateStats(sourceInput.value, inputStats);
       });
 
-      const concatRe = /("(?:\\.|[^"\r\n])*"|'(?:\\.|[^'\r\n])*')(\s*\.\.\s*)("(?:\\.|[^"\r\n])*"|'(?:\\.|[^'\r\n])*')/g;
-      let prev;
-      do {
-        prev = out;
-        out = out.replace(concatRe, (m, a, _sep, b) => {
-          if (a[0] !== b[0]) return m;
-          const q = a[0];
-          return `${q}${a.slice(1, -1)}${b.slice(1, -1)}${q}`;
-        });
-      } while (out !== prev);
-      return out;
-    }
+      clearInputBtn.addEventListener("click", () => {
+        sourceInput.value = "";
+        updateStats("", inputStats);
+        lastDecompiled = "";
+        renderOutput("-- Decompiled output will appear here after clicking DECOMPILE.");
+        constCountBadge.textContent = "0 TABLES";
+        rewriteCountBadge.textContent = "0 REWRITES";
+        copyBtn.disabled = true;
+        downloadBtn.disabled = true;
+        setStatus("READY");
+      });
 
-    function foldParenthesizedMath(src) {
-      const parenRe = /\(\s*(?:0[xX][0-9a-fA-F]+|\d+(?:\.\d+)?)(?:\s*[+\-*/]\s*(?:0[xX][0-9a-fA-F]+|\d+(?:\.\d+)?))+\s*\)/g;
-      return src.replace(parenRe, (expr) => {
-        const pyExpr = expr.replace(/0[xX][0-9a-fA-F]+/g, (h) => String(parseInt(h, 16)));
-        if (!/^[0-9.+\-*/()\s]+$/.test(pyExpr)) return expr;
+      decompileBtn.addEventListener("click", () => {
+        const raw = sourceInput.value;
+        if (!raw.trim()) {
+          showNotice("Paste Lua or Luau source code before decompiling.");
+          sourceInput.focus();
+          return;
+        }
+
+        setStatus("PROCESSING", true);
+        decompileBtn.disabled = true;
+
+        setTimeout(() => {
+          try {
+            const result = decompileStatic(raw);
+            lastDecompiled = result.code;
+            renderOutput(result.code);
+            constCountBadge.textContent = `${result.tableCount} ${result.tableCount === 1 ? "TABLE" : "TABLES"}`;
+            rewriteCountBadge.textContent = `${result.rewriteCount} ${result.rewriteCount === 1 ? "REWRITE" : "REWRITES"}`;
+            copyBtn.disabled = false;
+            downloadBtn.disabled = false;
+            setStatus("DONE", false);
+            showNotice(`Decompilation complete: ${result.tableCount} constant table(s), ${result.rewriteCount} rewrite(s).`);
+          } catch (err) {
+            setStatus("ERROR", false);
+            showNotice(`Decompilation error: ${err.message}`);
+          } finally {
+            decompileBtn.disabled = false;
+          }
+        }, 180);
+      });
+
+      copyBtn.addEventListener("click", () => {
+        if (!lastDecompiled) return;
+
+        // Safe clipboard copy compatible with iframe sandboxes
+        const tempArea = document.createElement("textarea");
+        tempArea.value = lastDecompiled;
+        tempArea.style.position = "fixed";
+        tempArea.style.opacity = "0";
+        document.body.appendChild(tempArea);
+        tempArea.focus();
+        tempArea.select();
+
+        let copied = false;
         try {
-          const val = Function(`"use strict"; return (${pyExpr});`)();
-          if (typeof val === "number" && Number.isFinite(val)) {
-            return Number.isInteger(val) ? String(val) : String(val);
-          }
-        } catch (_) {}
-        return expr;
+          copied = document.execCommand("copy");
+        } catch (e) {
+          copied = false;
+        } finally {
+          document.body.removeChild(tempArea);
+        }
+
+        if (copied) {
+          copyBtnLabel.textContent = "COPIED!";
+          showNotice("Decompiled source copied to clipboard.");
+          setTimeout(() => {
+            copyBtnLabel.textContent = "COPY";
+          }, 1800);
+        } else {
+          showNotice("Copy failed. Select and copy manually from the output pane.");
+        }
       });
-    }
 
-    function extractConstantTables(src) {
-      const tables = [];
-      const re = /local\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\{([^{}\n]{1,4000})\}/g;
-      let m;
-      while ((m = re.exec(src)) !== null) {
-        const name = m[1];
-        const inner = m[2].trim();
-        if (!inner) continue;
-        const parts = inner.split(",").map((s) => s.trim()).filter(Boolean);
-        const entries = [];
-        for (let i = 0; i < parts.length; i++) {
-          const item = parts[i];
-          if (/^(?:true|false|nil|-?\d+(?:\.\d+)?|-?0[xX][0-9a-fA-F]+|"(?:\\.|[^"])*"|'(?:\\.|[^'])*')$/.test(item)) {
-            entries.push({ index: i + 1, raw: item });
-          }
-        }
-        if (entries.length) {
-          tables.push({ name, entries });
-        }
-      }
-      return tables;
-    }
+      downloadBtn.addEventListener("click", () => {
+        if (!lastDecompiled) return;
 
-    function inlineTableLookups(src, tables) {
-      let out = src;
-      let count = 0;
-      for (const tbl of tables) {
-        const map = new Map();
-        for (const e of tbl.entries) map.set(String(e.index), e.raw);
-        const idxRe = new RegExp(`\b${tbl.name}\s*\[\s*(\d+)\s*\]`, "g");
-        out = out.replace(idxRe, (full, idx) => {
-          if (map.has(idx)) {
-            count++;
-            return map.get(idx);
-          }
-          return full;
-        });
-      }
-      return { out, count };
-    }
+        const blob = new Blob([lastDecompiled], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "script.deobf.lua";
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
 
-    function beautifyLua(src) {
-      const lines = src.split(/\r?\n/);
-      const out = [];
-      let indent = 0;
-      for (const raw of lines) {
-        const s = raw.trim();
-        if (!s) {
-          if (out.length && out[out.length - 1] !== "") out.push("");
-          continue;
-        }
-        if (/^(elseif|else|end|until)\b/.test(s)) {
-          indent = Math.max(0, indent - 1);
-        }
-        out.push("  ".repeat(indent) + s);
-        const clean = s.replace(/("(?:\\.|[^"\n])*"|'(?:\\.|[^'\n])*')/g, "").replace(/--.*$/, "");
-        const opens = (clean.match(/\b(?:function|for|while|repeat)\b/g) || []).length
-          + (clean.match(/\bif\b.*\bthen\b/g) || []).length;
-        const closes = (clean.match(/\bend\b/g) || []).length;
-        if (/^(elseif|else)\b/.test(s)) indent += 1;
-        indent = Math.max(0, indent + opens - closes);
-      }
-      return out.join("\n");
-    }
-
-    function runDecompile() {
-      const src = inputEditor.value;
-      if (!src.trim()) {
-        setStatus("EMPTY", "warn");
-        return;
-      }
-      try {
-        const s1 = normalizeCompoundAssignments(src);
-        const s2 = foldStringsAndConcat(s1);
-        const s3 = foldParenthesizedMath(s2);
-        const tables = extractConstantTables(s3);
-        const { out: s4, count: inlined } = inlineTableLookups(s3, tables);
-        const pretty = beautifyLua(s4);
-
-        const sigDefs = [
-          ["Luraph", /LPH_|lph|Bitwise|VMProtect/],
-          ["MoonSec", /MoonSec|moonsec|__MOONSEC/],
-          ["IronBrew", /IronBrew|IB2_|VK_/],
-          ["Prometheus", /Prometheus|Bytecode|Illusion/],
-          ["WeAreDevs", /Wrd|wearedevs/],
-        ];
-        const sigs = sigDefs.filter(([, rx]) => rx.test(src)).map(([k]) => k);
-        const urls = [...new Set(pretty.match(/https?:\/\/[^\s"'<>)]+/g) || [])];
-        const remotes = [...new Set(pretty.match(/\b[A-Za-z0-9_]+(?:Remote|Event|Function)\b/g) || [])];
-
-        const header = [
-          "-- unnamed decompiler (HTML)",
-          `-- tables: ${tables.length} | inlined: ${inlined} | sigs: ${sigs.length ? sigs.join(", ") : "none"}`,
-        ];
-        if (urls.length) header.push(`-- urls (${urls.length}): ${urls.slice(0, 6).join(", ")}`);
-        if (remotes.length) header.push(`-- remotes (${remotes.length}): ${remotes.slice(0, 8).join(", ")}`);
-        header.push("");
-
-        outputEditor.value = header.join("\n") + pretty;
-        document.getElementById("statTables").textContent = String(tables.length);
-        document.getElementById("statInlined").textContent = String(inlined);
-        document.getElementById("statSigs").textContent = sigs.length ? sigs.join(", ") : "none";
-        document.getElementById("statUrls").textContent = String(urls.length);
-        document.getElementById("statRemotes").textContent = String(remotes.length);
-        setStatus(`DONE · ${inlined}`, "ok");
-        updateMeta();
-      } catch (err) {
-        setStatus("ERR", "err");
-        outputEditor.value = "-- error: " + (err && err.message ? err.message : String(err));
-        updateMeta();
-      }
-    }
-
-    document.getElementById("decompileBtn").addEventListener("click", runDecompile);
-
-    document.getElementById("copyBtn").addEventListener("click", async () => {
-      if (!outputEditor.value.trim()) return;
-      try {
-        await navigator.clipboard.writeText(outputEditor.value);
-        showToast("COPIED");
-      } catch (_) {
-        outputEditor.select();
-        document.execCommand("copy");
-        showToast("COPIED");
-      }
-    });
-
-    document.getElementById("downloadBtn").addEventListener("click", () => {
-      if (!outputEditor.value.trim()) return;
-      const blob = new Blob([outputEditor.value], { type: "text/plain;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${loadedFileName}.deobf.lua`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast("SAVED");
-    });
-
-    document.getElementById("clearBtn").addEventListener("click", () => {
-      inputEditor.value = "";
-      outputEditor.value = "";
-      loadedFileName = "script";
-      fileSub.textContent = "파일을 드래그하거나 내 파일에서 선택해 붙여넣고 디컴파일하세요.";
-      setStatus("READY");
-      updateMeta();
-    });
-
-    fileInput.addEventListener("change", async (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      loadedFileName = file.name.replace(/\.[^.]+$/, "") || "script";
-      fileSub.textContent = `FILE: ${file.name}`;
-      inputEditor.value = await file.text();
-      setStatus("LOADED", "ok");
-      updateMeta();
-    });
-
-    ["dragenter", "dragover"].forEach((ev) => {
-      inputPane.addEventListener(ev, (e) => {
-        e.preventDefault();
-        inputPane.classList.add("drop-active");
+        showNotice("Downloaded script.deobf.lua");
       });
-    });
 
-    ["dragleave", "drop"].forEach((ev) => {
-      inputPane.addEventListener(ev, (e) => {
-        e.preventDefault();
-        inputPane.classList.remove("drop-active");
-      });
-    });
-
-    inputPane.addEventListener("drop", async (e) => {
-      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-      if (!file) return;
-      loadedFileName = file.name.replace(/\.[^.]+$/, "") || "script";
-      fileSub.textContent = `FILE: ${file.name}`;
-      inputEditor.value = await file.text();
-      setStatus("LOADED", "ok");
-      updateMeta();
-    });
-
-    inputEditor.addEventListener("input", updateMeta);
-    updateMeta();
+      // Initialize counters
+      updateStats("", inputStats);
+      updateStats("", outputStats);
+    })();
   </script>
 </body>
 </html>
