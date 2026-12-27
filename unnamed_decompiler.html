@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>unnamed decompiler</title>
+  <style>
+    :root {
+      --bg: #050506;
+      --surface: #0c0c0f;
+      --card: #121216;
+      --border: #23232b;
+      --text: #f5f5f7;
+      --muted: #8e8e9c;
+      --accent: #ffffff;
+      --accent-fg: #050506;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --err: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      min-height: 100%;
+      display: flex;
+      flex-direction: column;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 18px 16px 28px;
+      gap: 14px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 4px 2px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-mark {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      background: var(--accent);
+      color: var(--accent-fg);
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 900;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .badge.ok { border-color: rgba(52, 211, 153, 0.45); color: var(--ok); }
+    .badge.warn { border-color: rgba(251, 191, 36, 0.45); color: var(--warn); }
+    .badge.err { border-color: rgba(248, 113, 113, 0.45); color: var(--err); }
+
+    .hero {
+      background: linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.01) 100%), var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .hero-copy h1 {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+
+    .hero-copy p {
+      margin-top: 4px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      width: 100%;
+    }
+
+    @media (min-width: 720px) {
+      .hero-actions {
+        width: auto;
+      }
+    }
+
+    button, .file-label {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 11px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      user-select: none;
+    }
+
+    button:hover, .file-label:hover {
+      border-color: #3f3f4d;
+      background: #17171d;
+    }
+
+    button:active, .file-label:active {
+      transform: scale(0.98);
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border-color: var(--accent);
+      padding: 11px 20px;
+    }
+
+    button.primary:hover {
+      background: #e5e5ea;
+      border-color: #e5e5ea;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    .meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .chip {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 11px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .chip strong {
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      flex: 1;
+      min-height: 460px;
+    }
+
+    @media (min-width: 900px) {
+      .grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .pane {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 320px;
+    }
+
+    .pane.drop-active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .pane-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(255,255,255,0.015);
+      gap: 8px;
+    }
+
+    .pane-title {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .pane-meta {
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .editor-wrap {
+      position: relative;
+      flex: 1;
+      display: flex;
+      background: var(--surface);
+    }
+
+    textarea {
+      width: 100%;
+      height: 100%;
+      min-height: 320px;
+      resize: none;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: var(--text);
+      padding: 14px 16px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: 13px;
+      line-height: 1.6;
+      tab-size: 2;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: var(--accent);
+      color: var(--accent-fg);
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      z-index: 50;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">▲</span>
+        <span>unnamed decompiler</span>
+      </div>
+      <div id="statusBadge" class="badge">READY</div>
+    </header>
+
+    <section class="hero">
+      <div class="hero-copy">
+        <h1>Lua 5.1 / Luau Deobfuscator &amp; Normalizer</h1>
+        <p id="fileSub">파일을 드래그하거나 내 파일에서 선택해 붙여넣고 디컴파일하세요.</p>
+      </div>
+      <div class="hero-actions">
+        <label class="file-label" for="fileInput">내 파일</label>
+        <input id="fileInput" type="file" accept=".lua,.luau,.txt,*/*" />
+        <button id="decompileBtn" class="primary" type="button">DECOMPILE</button>
+        <button id="copyBtn" type="button">COPY</button>
+        <button id="downloadBtn" type="button">DOWNLOAD</button>
+        <button id="clearBtn" type="button">CLEAR</button>
+      </div>
+    </section>
+
+    <section class="meta-strip">
+      <div class="chip">Tables: <strong id="statTables">0</strong></div>
+      <div class="chip">Inlined: <strong id="statInlined">0</strong></div>
+      <div class="chip">Signatures: <strong id="statSigs">none</strong></div>
+      <div class="chip">URLs: <strong id="statUrls">0</strong></div>
+      <div class="chip">Remotes: <strong id="statRemotes">0</strong></div>
+    </section>
+
+    <main class="grid">
+      <section id="inputPane" class="pane">
+        <div class="pane-head">
+          <span class="pane-title">Input Source</span>
+          <span id="inputMeta" class="pane-meta">0L · 0C</span>
+        </div>
+        <div class="editor-wrap">
+          <textarea id="inputEditor" spellcheck="false" placeholder="-- 여기에 Lua / Luau 소스를 붙여넣거나 파일을 업로드하세요"></textarea>
+        </div>
+      </section>
+
+      <section id="outputPane" class="pane">
+        <div class="pane-head">
+          <span class="pane-title">Decompiled Output</span>
+          <span id="outputMeta" class="pane-meta">0L · 0C</span>
+        </div>
+        <div class="editor-wrap">
+          <textarea id="outputEditor" spellcheck="false" readonly placeholder="-- 디컴파일 결과가 여기에 표시됩니다"></textarea>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast">COPIED</div>
+
+  <script>
+    const COMPOUND_OPS = ["+=", "-=", "*=", "/=", "%=", "..=", "^="];
+    const LUA_KEYWORDS = new Set([
+      "and","break","do","else","elseif","end","false","for","function",
+      "if","in","local","nil","not","or","repeat","return","then","true","until","while"
+    ]);
+
+    const inputEditor = document.getElementById("inputEditor");
+    const outputEditor = document.getElementById("outputEditor");
+    const fileInput = document.getElementById("fileInput");
+    const fileSub = document.getElementById("fileSub");
+    const statusBadge = document.getElementById("statusBadge");
+    const inputPane = document.getElementById("inputPane");
+    const toast = document.getElementById("toast");
+
+    let loadedFileName = "script";
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toast.classList.remove("show"), 1400);
+    }
+
+    function setStatus(text, kind = "") {
+      statusBadge.textContent = text;
+      statusBadge.className = "badge" + (kind ? " " + kind : "");
+    }
+
+    function updateMeta() {
+      const inVal = inputEditor.value;
+      const outVal = outputEditor.value;
+      const inLines = inVal ? inVal.split(/\r?\n/).length : 0;
+      const outLines = outVal ? outVal.split(/\r?\n/).length : 0;
+      document.getElementById("inputMeta").textContent = `${inLines}L · ${inVal.length}C`;
+      document.getElementById("outputMeta").textContent = `${outLines}L · ${outVal.length}C`;
+    }
+
+    function decodeEscapes(str) {
+      return str
+        .replace(/\\x([0-9a-fA-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+        .replace(/\\u\{([0-9a-fA-F]+)\}/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+        .replace(/\\([0-9]{1,3})/g, (m, d) => {
+          const n = parseInt(d, 10);
+          return n < 128 ? String.fromCharCode(n) : m;
+        })
+        .replace(/\\n/g, "\n")
+        .replace(/\\r/g, "\r")
+        .replace(/\\t/g, "\t")
+        .replace(/\\\\/g, "\\")
+        .replace(/\\"/g, '"')
+        .replace(/\\'/g, "'");
+    }
+
+    function normalizeCompoundAssignments(src) {
+      let out = src;
+      for (const op of COMPOUND_OPS) {
+        const baseOp = op.slice(0, -1);
+        const escapedOp = op.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const re = new RegExp(`([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*|\[[^\]]+\])*)\s*${escapedOp}\s*([^\n;]+)`, "g");
+        out = out.replace(re, (_, lhs, rhs) => `${lhs} = ${lhs} ${baseOp} (${rhs.trim()})`);
+      }
+      return out;
+    }
+
+    function foldStringsAndConcat(src) {
+      let out = src.replace(/(["'])((?:\\.|(?!\1)[^\r\n])*)\1/g, (_, q, body) => {
+        const decoded = decodeEscapes(body)
+          .replace(/\\/g, "\\\\")
+          .replace(new RegExp(q, "g"), "\\" + q)
+          .replace(/\n/g, "\\n")
+          .replace(/\r/g, "\\r");
+        return `${q}${decoded}${q}`;
+      });
+
+      const concatRe = /("(?:\\.|[^"\r\n])*"|'(?:\\.|[^'\r\n])*')(\s*\.\.\s*)("(?:\\.|[^"\r\n])*"|'(?:\\.|[^'\r\n])*')/g;
+      let prev;
+      do {
+        prev = out;
+        out = out.replace(concatRe, (m, a, _sep, b) => {
+          if (a[0] !== b[0]) return m;
+          const q = a[0];
+          return `${q}${a.slice(1, -1)}${b.slice(1, -1)}${q}`;
+        });
+      } while (out !== prev);
+      return out;
+    }
+
+    function foldParenthesizedMath(src) {
+      const parenRe = /\(\s*(?:0[xX][0-9a-fA-F]+|\d+(?:\.\d+)?)(?:\s*[+\-*/]\s*(?:0[xX][0-9a-fA-F]+|\d+(?:\.\d+)?))+\s*\)/g;
+      return src.replace(parenRe, (expr) => {
+        const pyExpr = expr.replace(/0[xX][0-9a-fA-F]+/g, (h) => String(parseInt(h, 16)));
+        if (!/^[0-9.+\-*/()\s]+$/.test(pyExpr)) return expr;
+        try {
+          const val = Function(`"use strict"; return (${pyExpr});`)();
+          if (typeof val === "number" && Number.isFinite(val)) {
+            return Number.isInteger(val) ? String(val) : String(val);
+          }
+        } catch (_) {}
+        return expr;
+      });
+    }
+
+    function extractConstantTables(src) {
+      const tables = [];
+      const re = /local\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\{([^{}\n]{1,4000})\}/g;
+      let m;
+      while ((m = re.exec(src)) !== null) {
+        const name = m[1];
+        const inner = m[2].trim();
+        if (!inner) continue;
+        const parts = inner.split(",").map((s) => s.trim()).filter(Boolean);
+        const entries = [];
+        for (let i = 0; i < parts.length; i++) {
+          const item = parts[i];
+          if (/^(?:true|false|nil|-?\d+(?:\.\d+)?|-?0[xX][0-9a-fA-F]+|"(?:\\.|[^"])*"|'(?:\\.|[^'])*')$/.test(item)) {
+            entries.push({ index: i + 1, raw: item });
+          }
+        }
+        if (entries.length) {
+          tables.push({ name, entries });
+        }
+      }
+      return tables;
+    }
+
+    function inlineTableLookups(src, tables) {
+      let out = src;
+      let count = 0;
+      for (const tbl of tables) {
+        const map = new Map();
+        for (const e of tbl.entries) map.set(String(e.index), e.raw);
+        const idxRe = new RegExp(`\b${tbl.name}\s*\[\s*(\d+)\s*\]`, "g");
+        out = out.replace(idxRe, (full, idx) => {
+          if (map.has(idx)) {
+            count++;
+            return map.get(idx);
+          }
+          return full;
+        });
+      }
+      return { out, count };
+    }
+
+    function beautifyLua(src) {
+      const lines = src.split(/\r?\n/);
+      const out = [];
+      let indent = 0;
+      for (const raw of lines) {
+        const s = raw.trim();
+        if (!s) {
+          if (out.length && out[out.length - 1] !== "") out.push("");
+          continue;
+        }
+        if (/^(elseif|else|end|until)\b/.test(s)) {
+          indent = Math.max(0, indent - 1);
+        }
+        out.push("  ".repeat(indent) + s);
+        const clean = s.replace(/("(?:\\.|[^"\n])*"|'(?:\\.|[^'\n])*')/g, "").replace(/--.*$/, "");
+        const opens = (clean.match(/\b(?:function|for|while|repeat)\b/g) || []).length
+          + (clean.match(/\bif\b.*\bthen\b/g) || []).length;
+        const closes = (clean.match(/\bend\b/g) || []).length;
+        if (/^(elseif|else)\b/.test(s)) indent += 1;
+        indent = Math.max(0, indent + opens - closes);
+      }
+      return out.join("\n");
+    }
+
+    function runDecompile() {
+      const src = inputEditor.value;
+      if (!src.trim()) {
+        setStatus("EMPTY", "warn");
+        return;
+      }
+      try {
+        const s1 = normalizeCompoundAssignments(src);
+        const s2 = foldStringsAndConcat(s1);
+        const s3 = foldParenthesizedMath(s2);
+        const tables = extractConstantTables(s3);
+        const { out: s4, count: inlined } = inlineTableLookups(s3, tables);
+        const pretty = beautifyLua(s4);
+
+        const sigDefs = [
+          ["Luraph", /LPH_|lph|Bitwise|VMProtect/],
+          ["MoonSec", /MoonSec|moonsec|__MOONSEC/],
+          ["IronBrew", /IronBrew|IB2_|VK_/],
+          ["Prometheus", /Prometheus|Bytecode|Illusion/],
+          ["WeAreDevs", /Wrd|wearedevs/],
+        ];
+        const sigs = sigDefs.filter(([, rx]) => rx.test(src)).map(([k]) => k);
+        const urls = [...new Set(pretty.match(/https?:\/\/[^\s"'<>)]+/g) || [])];
+        const remotes = [...new Set(pretty.match(/\b[A-Za-z0-9_]+(?:Remote|Event|Function)\b/g) || [])];
+
+        const header = [
+          "-- unnamed decompiler (HTML)",
+          `-- tables: ${tables.length} | inlined: ${inlined} | sigs: ${sigs.length ? sigs.join(", ") : "none"}`,
+        ];
+        if (urls.length) header.push(`-- urls (${urls.length}): ${urls.slice(0, 6).join(", ")}`);
+        if (remotes.length) header.push(`-- remotes (${remotes.length}): ${remotes.slice(0, 8).join(", ")}`);
+        header.push("");
+
+        outputEditor.value = header.join("\n") + pretty;
+        document.getElementById("statTables").textContent = String(tables.length);
+        document.getElementById("statInlined").textContent = String(inlined);
+        document.getElementById("statSigs").textContent = sigs.length ? sigs.join(", ") : "none";
+        document.getElementById("statUrls").textContent = String(urls.length);
+        document.getElementById("statRemotes").textContent = String(remotes.length);
+        setStatus(`DONE · ${inlined}`, "ok");
+        updateMeta();
+      } catch (err) {
+        setStatus("ERR", "err");
+        outputEditor.value = "-- error: " + (err && err.message ? err.message : String(err));
+        updateMeta();
+      }
+    }
+
+    document.getElementById("decompileBtn").addEventListener("click", runDecompile);
+
+    document.getElementById("copyBtn").addEventListener("click", async () => {
+      if (!outputEditor.value.trim()) return;
+      try {
+        await navigator.clipboard.writeText(outputEditor.value);
+        showToast("COPIED");
+      } catch (_) {
+        outputEditor.select();
+        document.execCommand("copy");
+        showToast("COPIED");
+      }
+    });
+
+    document.getElementById("downloadBtn").addEventListener("click", () => {
+      if (!outputEditor.value.trim()) return;
+      const blob = new Blob([outputEditor.value], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${loadedFileName}.deobf.lua`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("SAVED");
+    });
+
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      inputEditor.value = "";
+      outputEditor.value = "";
+      loadedFileName = "script";
+      fileSub.textContent = "파일을 드래그하거나 내 파일에서 선택해 붙여넣고 디컴파일하세요.";
+      setStatus("READY");
+      updateMeta();
+    });
+
+    fileInput.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      loadedFileName = file.name.replace(/\.[^.]+$/, "") || "script";
+      fileSub.textContent = `FILE: ${file.name}`;
+      inputEditor.value = await file.text();
+      setStatus("LOADED", "ok");
+      updateMeta();
+    });
+
+    ["dragenter", "dragover"].forEach((ev) => {
+      inputPane.addEventListener(ev, (e) => {
+        e.preventDefault();
+        inputPane.classList.add("drop-active");
+      });
+    });
+
+    ["dragleave", "drop"].forEach((ev) => {
+      inputPane.addEventListener(ev, (e) => {
+        e.preventDefault();
+        inputPane.classList.remove("drop-active");
+      });
+    });
+
+    inputPane.addEventListener("drop", async (e) => {
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!file) return;
+      loadedFileName = file.name.replace(/\.[^.]+$/, "") || "script";
+      fileSub.textContent = `FILE: ${file.name}`;
+      inputEditor.value = await file.text();
+      setStatus("LOADED", "ok");
+      updateMeta();
+    });
+
+    inputEditor.addEventListener("input", updateMeta);
+    updateMeta();
+  </script>
+</body>
+</html>
